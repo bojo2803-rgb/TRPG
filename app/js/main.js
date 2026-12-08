@@ -326,7 +326,7 @@ function importDialog() {
   openDialog({
     title: '読み込む', ok: '新しい世界として開く',
     body: h('div', { class: 'fields' },
-      h('p', { class: 'note-text' }, '書き出したファイル（.json。時系列マップの試作品で書き出したものも）を選ぶか、書き出した文字を貼り付けてください。新しい世界として開きます（いまの世界はそのまま残ります）。シナリオ1つのファイルなら、いま開いている世界に取り込みます。'),
+      h('p', { class: 'note-text' }, '書き出したファイル（.json。時系列マップの試作品で書き出したものも）を選ぶか、書き出した文字を貼り付けてください。新しい世界として開きます（いまの世界はそのまま残ります）。シナリオ1つのファイルなら、いま開いている世界に取り込みます。いま開いている世界のファイル（AIなどが直したもの）なら、この世界に書き込みます。'),
       h('input', { type: 'file', id: 'im_file', accept: '.json,application/json,text/plain', onchange: async e => { const f = e.target.files[0]; if (f) $('im_text').value = await f.text(); } }),
       h('textarea', { id: 'im_text', rows: 6, class: 'data', placeholder: 'ここに貼り付け', 'aria-label': '書き出した文字' }),
       h('div', { html: backendChoice() })),
@@ -337,8 +337,21 @@ function importDialog() {
       const sh = await import('./ui/shareUI.js');
       if (sh.isScenarioPackage(d)) { setTimeout(() => sh.confirmImport(ctx, d), 0); return; }
       try { migrateWorld(d); } catch (e) { throw `${e.message}。書き出したファイルを選んでください`; }
+      if (d.id === store.get().id) { setTimeout(() => overlayDialog(d), 0); return; }
       await createWorld(chosenBackend(), d.name || null, d);
     },
+  });
+}
+// いま開いている世界のファイル：ファイルにあるカードを書き込む（ほかのカードは消さない。元に戻す1回で戻る）
+async function overlayDialog(d) {
+  const { overlayWorld } = await import('./merge.js');
+  const n = overlayWorld(JSON.parse(JSON.stringify(store.get())), d);
+  if (!n.changed && !n.added) { toast('このファイルの内容は、もう全部入っています'); return; }
+  openDialog({
+    title: 'いまの世界に書き込む', ok: '書き込む',
+    body: h('div', { class: 'fields' }, h('p', {}, `このファイルは、いま開いている世界「${store.get().name}」のものです。ファイルにあるカードなどを書き込みます（書き換え ${n.changed}・新しく ${n.added}）。`),
+      h('p', { class: 'note-text' }, 'ファイルにないカードは、そのまま残ります。書き込んだあとでも「元に戻す」で戻せます。')),
+    onSave: () => { const r = store.commit(w => overlayWorld(w, d), 'ファイルから書き込む'); toast(`書き込みました（書き換え ${r.changed}・新しく ${r.added}）`); },
   });
 }
 async function exampleMenu() {

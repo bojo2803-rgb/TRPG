@@ -62,3 +62,19 @@ test('board positions merge per card; tracks deleted on one side survive if used
   assert.ok(world.tracks.some(t => t.id === 'beta'));
   assert.equal(world.notes.c.when.tr, 'beta');
 });
+
+test('a file of the same world written into it: its cards win, nothing else is touched', async () => {
+  const { overlayWorld } = await import('../app/js/merge.js');
+  const { newWorld, newNote } = await import('../app/js/model.js');
+  const w = newWorld('w');
+  w.notes.a = newNote({ id: 'a', title: '甲', body: '前' }); w.notes.b = newNote({ id: 'b', title: '乙' });
+  const tpl = JSON.stringify(w.templates);
+  // ファイルには、直したカードと新しいカードだけ（テンプレートなどは持たない）
+  const file = { format: w.format, version: w.version, id: w.id, name: w.name, tracks: w.tracks, notes: { a: { ...w.notes.a, body: '後' }, c: newNote({ id: 'c', title: '丙' }) }, tagInfo: { 呪物: { memo: '説明' } } };
+  const r = overlayWorld(w, file);
+  assert.deepEqual(r, { changed: 1, added: 2 });
+  assert.equal(w.notes.a.body, '後'); assert.equal(w.notes.b.title, '乙'); assert.equal(w.notes.c.title, '丙');
+  assert.equal(w.tagInfo.呪物.memo, '説明');
+  assert.equal(JSON.stringify(w.templates), tpl, 'templates the file does not carry are left alone');
+  assert.deepEqual(overlayWorld(w, file), { changed: 0, added: 0 }, 'writing the same file again changes nothing');
+});

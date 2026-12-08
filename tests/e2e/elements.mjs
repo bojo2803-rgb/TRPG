@@ -109,5 +109,18 @@ await p.click('#menu button:has-text("AIに読ませる")'); await p.waitForTime
 ok((await p.locator('#ai_text').inputValue()).includes('### ダンウィッチの怪') && (await p.locator('#dlgBody').textContent()).includes('「このブラウザ」に保存しています'), 'AI text for a browser world');
 await p.screenshot({ path: SHOT + 'ai-dialog.png' });
 await p.click('#dlgCancel');
+// いま開いている世界のファイル（AIなどが直したもの）を読み込む → 新しい世界にせず、この世界に書き込む
+const fileText = await p.evaluate(() => { const w = JSON.parse(JSON.stringify(__app.world)); const a = Object.values(w.notes).find(n => n.title === 'アーミテッジ'); return JSON.stringify({ format: w.format, version: w.version, id: w.id, name: w.name, tracks: w.tracks, notes: { [a.id]: { ...a, body: 'AIが足したメモ' }, zz1: { id: 'zz1', kind: 'item', title: 'AIが足したアイテム', body: '', tags: [], color: null, fields: {}, parents: [] } } }); });
+const worldsBefore = await p.evaluate(async () => (await __app.persist.listAll()).length);
+await p.click('#worldBtn'); await p.waitForTimeout(200);
+await p.click('#menu button:has-text("読み込む")'); await p.waitForTimeout(200);
+await p.fill('#im_text', fileText); await p.click('#dlgOk'); await p.waitForTimeout(500);
+ok((await p.locator('#dlgBody').textContent()).includes('書き換え 1・新しく 1'), 'same world: asks to write into it');
+await p.click('#dlgOk'); await p.waitForTimeout(400);
+let ow = await W();
+ok((await byTitle('アーミテッジ')).body === 'AIが足したメモ' && ow.notes.zz1?.title === 'AIが足したアイテム' && Object.keys(ow.notes).length > 5, 'written in, other cards kept');
+ok(await p.evaluate(async () => (await __app.persist.listAll()).length) === worldsBefore, 'no new world made');
+await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
+ok(!(await W()).notes.zz1, 'one undo takes it back');
 ok(!errors.length, 'errors: ' + errors.join('\n'));
 await b.close(); done();

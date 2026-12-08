@@ -5,11 +5,28 @@
 //   片方が消し、もう片方が直した → 直した方を残す
 //   ボード：貼ってある付箋の位置は1枚ずつ取り込む。そのほか（つながり・テンプレートなど）は、両方が直していればこの端末の版
 import { uid } from './util.js';
-import { dropLines } from './model.js';
+import { dropLines, migrateWorld } from './model.js';
 import { scrubChart } from './chart.js';
 
 const J = v => JSON.stringify(v);
 const COLLECTIONS = ['notes', 'links', 'boards', 'templates', 'maps', 'calendars', 'images', 'tagInfo']; // tagInfo：タグの説明（タグの名前ごと）
+
+// 同じ世界のファイル（AIなどが直して返したもの）を、いまの世界に書き込む：ファイルにあるカードなどはファイルの内容にし、
+// ファイルにないものはそのまま（消さない）。ファイルが持っていない集まり（テンプレートなど）にはさわらない。戻り値：{ changed, added }
+// shortcut: 世界線・名前・設定は書き込まない（直したいときは、ふつうに読み込んで新しい世界として開く）
+export function overlayWorld(w, file) {
+  const m = migrateWorld(JSON.parse(J(file))); // 形を確かめ、カードの足りない項目をうめる
+  let changed = 0, added = 0;
+  for (const k of COLLECTIONS) {
+    if (!file[k]) continue;
+    w[k] ||= {};
+    for (const [id, v] of Object.entries(m[k])) {
+      if (!w[k][id]) added++; else if (J(w[k][id]) !== J(v)) changed++; else continue;
+      w[k][id] = v;
+    }
+  }
+  return { changed, added };
+}
 
 export function mergeWorlds(base, local, remote) {
   const out = JSON.parse(J(remote)), conflicts = [];
