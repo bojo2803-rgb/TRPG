@@ -755,3 +755,42 @@ input.list-q { flex: 0 1 200px; min-width: 110px; }
   .tree-row .btn { visibility: hidden; }
   .tree-row:hover .btn, .tree-row:focus-within .btn, .tree-row[aria-current="true"] .btn { visibility: visible; }
 }
+
+/* ===== セッション画面：左に一覧・真ん中にカード（読む）・右に手元 ===== */
+.ss-drawers { display: none; }
+.ss-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 240px minmax(0, 1fr) 260px; }
+.ss-list, .ss-side { overflow: auto; min-height: 0; background: var(--surface); padding: 10px; box-sizing: border-box; }
+.ss-list { border-right: 1px solid var(--line); }
+.ss-side { border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.ss-search { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.ss-sec { display: grid; margin-bottom: 10px; }
+.ss-h { font-size: 12px; font-weight: 600; color: var(--muted); margin: 6px 0 2px; display: flex; gap: 6px; }
+.ss-h .n { font-weight: 400; }
+.ss-entry { text-align: left; border: 0; background: none; color: var(--fg); padding: 4px 8px; border-radius: 6px; cursor: pointer; font: inherit; overflow-wrap: anywhere; }
+.ss-entry:hover { background: var(--soft); }
+.ss-entry[aria-current="true"] { background: var(--fg); color: var(--bg); }
+.ss-prefix { color: var(--muted); font-size: 11px; }
+.ss-entry[aria-current="true"] .ss-prefix { color: inherit; }
+.ss-dot { color: var(--accent); font-size: 9px; margin-left: 6px; vertical-align: middle; }
+.ss-card { overflow: auto; min-height: 0; padding: 14px 24px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; }
+.ss-nav { display: flex; gap: 6px; }
+.ss-article { max-width: 40em; font-size: 15px; line-height: 1.8; display: grid; gap: 10px; }
+.ss-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ss-title h2 { margin: 0; font-family: var(--font-title); font-size: 22px; }
+.ss-pic { max-width: 220px; border-radius: 8px; }
+.ss-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.ss-row .lbl, .ss-rel .lbl { color: var(--muted); font-size: 12px; min-width: 5em; }
+.ss-field h4, .ss-rel h4 { margin: 4px 0 2px; font-size: 12px; color: var(--muted); }
+.ss-rel ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.ss-actions { display: flex; gap: 6px; flex-wrap: wrap; max-width: 40em; padding-top: 8px; border-top: 1px solid var(--line); }
+.ss-stage { height: 46vh; min-height: 240px; }
+.ss-node { max-width: 40em; display: grid; gap: 6px; font-size: 15px; line-height: 1.8; }
+.ss-node h3 { margin: 0; }
+@media (max-width: 900px) {
+  .ss-drawers { display: flex; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
+  .ss-wrap { grid-template-columns: minmax(0, 1fr); position: relative; }
+  .ss-list, .ss-side { display: none; position: absolute; top: 0; bottom: 0; z-index: 5; width: min(300px, 86vw); box-shadow: var(--shadow); }
+  .ss-list { left: 0; } .ss-side { right: 0; }
+  .ss-list.open, .ss-side.open { display: flex; flex-direction: column; }
+  .ss-card { padding: 12px 16px 20px; }
+}

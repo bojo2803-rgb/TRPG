@@ -86,7 +86,7 @@ export const ctx = {
   canBack: () => routeIdx > 0,
   back() { history.back(); },
   // 画面の中で見せ方を変えたとき（家系図・ボードなど）：アドレスに書いて履歴に積む
-  setRoute(arg) { viewArg = arg; pushRoute(); },
+  setRoute(arg, { replace = false } = {}) { viewArg = arg; pushRoute(replace); },
   viewArg: () => viewArg,
   recent: () => recentAll()[store.get().id] || [],
   noteRecent(id) {

@@ -20,7 +20,7 @@ const OPEN_MODES = {
   person: [['info', '情報'], ['board', 'ボード']],
   item: [['info', '情報'], ['board', 'ボード']],
   group: [['info', '情報'], ['board', 'ボード']],
-  scenario: [['info', '情報'], ['chart', 'チャート'], ['board', 'ボード']],
+  scenario: [['info', '情報'], ['chart', 'チャート'], ['board', 'ボード'], ['session', 'セッション']],
   place: [['info', '情報'], ['map', '地図'], ['board', 'ボード']],
 };
 // この端末に覚えておくもの：一覧の見せ方（種類ごと）
@@ -82,6 +82,7 @@ function openMode(kind, el, ctx, id, arg) {
     }
     const load = mode === 'map' ? import('./mapView.js').then(m => m.mount(body, ctx, { owner: id, embedded: true }))
       : mode === 'chart' ? import('./chartView.js').then(m => m.mount(body, ctx, { scenario: id, focus: arg?.focus }))
+      : mode === 'session' ? import('./sessionView.js').then(m => m.mount(body, ctx, { scenario: id, focus: arg?.focus }))
       : import('./board.js').then(m => m.mount(body, ctx, { board: ensureOwnBoard(ctx, id), embedded: true }));
     load.then(v => { if (gone || my !== seq) v?.destroy?.(); else inner = v; });
   };
