@@ -5,6 +5,7 @@
 import { h, esc, uid, debounce, byTitle } from '../util.js';
 import { tagMemo } from '../tags.js';
 import { templatesFor, allTags, childrenOf, newLink, findByTitle, KINDS, kindOf, isElement } from '../model.js';
+import { applyLinks } from '../session.js';
 import { membersSec, holdersSec, holdingsSec, scenariosSec, contentsSec, sessionsSec, orgSec, boardLabel, atSec, nestSec, hereSec, AT_LABEL, bornSec, periodSec } from './elements.js';
 import { renderMarkdown } from './markdown.js';
 import { pickNote } from './picker.js';
@@ -206,7 +207,9 @@ export function createEditor(ctx, root, { layout = 'peek' } = {}) {
         else ctx.createAs(a.dataset.new, a, { open: true });
       });
       div.addEventListener('dblclick', startEdit);
-      return h('div', {}, h('div', { class: 'row' }, h('span', { class: 'sp' }), h('button', { type: 'button', class: 'btn small', onclick: startEdit }, '編集')), div);
+      return h('div', {}, h('div', { class: 'row' }, h('span', { class: 'sp' }),
+        h('button', { type: 'button', class: 'btn small', onclick: () => applyLinks(ctx, n.id) }, '名前にリンクを付ける'),
+        h('button', { type: 'button', class: 'btn small', onclick: startEdit }, '編集')), div);
     }
     const ta = h('textarea', { class: 'ne-body', rows: 10, 'aria-label': '本文', placeholder: '[[ と打つと、人物・場所・付箋などの名前の候補が出て、リンクできます' }, n.body);
     const save = debounce(() => edit((w, n) => { n.body = ta.value; }, '本文を編集'), 600);

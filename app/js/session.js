@@ -97,3 +97,11 @@ export const plainText = md => String(md || '')
   .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
   .replace(/\*\*|~~|\*/g, '')
   .replace(/^#{1,3}\s+/gm, '');
+
+// 「名前にリンクを付ける」ボタン：書き込んで知らせる（元に戻す1回で戻る）
+export function applyLinks(ctx, id) {
+  const r = linkCard(ctx.world, id);
+  if (!r.count) return ctx.toast('リンクを付ける名前はありませんでした');
+  ctx.commit(w => { const n = w.notes[id]; n.body = r.body; n.fields = { ...(n.fields || {}), ...r.fields }; }, '名前にリンクを付ける');
+  ctx.toast(`${r.count}か所にリンクを付けました（元に戻すで戻せます）`);
+}
