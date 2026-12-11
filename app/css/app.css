@@ -794,3 +794,5 @@ input.list-q { flex: 0 1 200px; min-width: 110px; }
   .ss-list.open, .ss-side.open { display: flex; flex-direction: column; }
   .ss-card { padding: 12px 16px 20px; }
 }
+.ss-card .linkish { color: var(--accent); }
+.ss-row > span:last-child { display: inline-flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; }

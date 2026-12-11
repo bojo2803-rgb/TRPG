@@ -1,7 +1,8 @@
 // セッション画面：名前にリンクを付ける（編集画面）、3列の画面（一覧・カード・リンク・戻る進む・チャート）、右の欄（印・メモ・記録・コピー）
 import { launch, openApp, ok, done, BASE } from './lib.mjs';
 const b = await launch();
-const { p, errors } = await openApp(b);
+const { p, errors, ctx } = await openApp(b);
+await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
 const wait = ms => p.waitForTimeout(ms);
 
 // ===== 1. 編集画面の「名前にリンクを付ける」 =====
@@ -46,6 +47,38 @@ await open(ids.S, '?focus=nope');
 ok(await title() === 'S本', 'an unknown card falls back to the scenario');
 await open(ids.bare);
 ok(await p.locator('.ss-list [data-ss]').count() === 1 && await title() === '空のシナリオ', 'a bare scenario opens with only its overview');
+
+// ===== 3. 右の欄と操作：印・メモ・記録・駒・編集・コピーの失敗 =====
+const sc = () => p.evaluate(id => __app.world.notes[id], ids.S);
+await open(ids.S, `?focus=${ids.kyoko}`);
+await p.click('.ss-card button:has-text("会った")'); await wait(300);
+ok((await p.locator('.ss-side').textContent()).includes('会った人 1/2'), 'met count on the right');
+ok(await p.locator(`[data-ss="${ids.kyoko}"] .ss-dot`).count() === 1, 'the list marks who was met');
+await p.fill('.ss-memo', 'メモ1'); await wait(900);
+await p.reload(); await p.waitForFunction(() => document.querySelector('.ss-memo')); await wait(400);
+ok(await p.inputValue('.ss-memo') === 'メモ1', 'the memo is kept');
+await p.click('.ss-side button:has-text("終えて記録へ")'); await wait(200); await p.click('#dlgOk'); await wait(400);
+const rec = (await sc()).sessions;
+ok(rec?.length === 1 && rec[0].memo.startsWith('メモ1') && rec[0].memo.includes('会った人：京子'), 'the night goes into the play record: ' + JSON.stringify(rec));
+ok(await p.inputValue('.ss-memo') === '' && (await p.locator('.ss-side').textContent()).includes('会った人 1/2'), 'memo cleared, marks kept');
+await p.click('.ss-card button:has-text("駒をコピー")'); await wait(200); await p.click('#dlgOk'); await wait(300);
+ok(await p.evaluate(() => navigator.clipboard.readText()) === '{"kind":"character","data":{"name":"京子","memo":""}}', 'the CCFOLIA piece is on the clipboard');
+await p.click('.ss-card button:has-text("編集")'); await wait(500);
+await p.click('#panel button:has-text("編集")'); await wait(200);
+await p.fill('#panel textarea.ne-body', '新しい本文'); await wait(900);
+ok((await p.locator('.ss-card').textContent()).includes('新しい本文'), 'an edit in the side panel shows in the card at once');
+await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); });
+await p.click('.ss-card button:has-text("文をコピー")'); await wait(200); await p.click('#dlgOk'); await wait(300);
+ok((await p.locator('#dlgErr').textContent()).includes('コピーできませんでした。選んでコピーしてください'), 'a refused copy says so');
+await p.click('#dlgCancel');
+
+// ===== 4. チャート：点の中身と、そこから場所へ =====
+await p.evaluate(({ S, k, kyoko }) => __app.commit(w => { w.notes[S].chart = { nodes: { c1: { id: 'c1', title: '導入', type: 'event', place: k, cast: [kyoko], items: [], refs: [], body: '始まり' } }, edges: {} }; }, 'チャート'), ids);
+await open(ids.S, '?focus=chart');
+const node = await p.locator('.ss-node').textContent();
+ok(node.includes('導入') && node.includes('始まり') && !node.includes('null'), 'the chart point shows its contents, nothing stray: ' + node);
+await p.click('.ss-node button:has-text("K村")'); await wait(300);
+ok(await title() === 'K村', 'the point’s place opens its card');
 
 ok(!errors.length, 'no page errors: ' + errors.join(' / '));
 done();
