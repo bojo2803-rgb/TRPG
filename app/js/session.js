@@ -1,5 +1,5 @@
 // セッション画面の中身（画面に依らない部分）：シナリオに入るカード、場所の並び
-import { kindOf, placePath, placeKids } from './model.js';
+import { kindOf, placePath, placeKids, templatesFor } from './model.js';
 import { inScenario, scenarioGroups } from './listing.js';
 import { collator } from './util.js';
 
@@ -20,4 +20,59 @@ export function placeRows(w, ids) {
     const up = placePath(w, id).slice(0, -1), top = up.findIndex(p => set.has(p));
     return { id, depth: up.filter(p => set.has(p)).length, prefix: top < 0 ? up.map(title).join(' › ') : '', key: [...up, id].map(title).join(' › ') };
   }).sort((a, b) => collator.compare(a.key, b.key)).map(({ key, ...r }) => r);
+}
+
+// ===== 名前にリンクを付ける：本文に [[ ]] を書き込む（あとで GM が直す） =====
+// 触らない所：[[…]]・![…](…)・[…](…)・URL
+const KEEP = /\[\[[^\]]*\]\]|!?\[[^\]]*\]\([^)]*\)|https?:\/\/\S+/g;
+const bare = t => t.replace(/\s*[(（][^()（）]*[)）]$/, ''); // 「小倉晴明(はるあき)」→「小倉晴明」
+
+// 探す名前：自分と2文字未満を除く。括弧を外した形も。長い順、最初の字ごとに引けるように
+function nameIndex(w, selfId) {
+  const all = [];
+  for (const n of Object.values(w.notes)) {
+    const t = n.title || '';
+    if (n.id === selfId || t.length < 2 || t === w.notes[selfId]?.title) continue;
+    all.push({ text: t, title: t });
+    const b = bare(t);
+    if (b !== t && b.length >= 2) all.push({ text: b, title: t });
+  }
+  all.sort((a, b) => b.text.length - a.text.length);
+  const idx = new Map();
+  for (const x of all) { const c = x.text[0]; if (!idx.has(c)) idx.set(c, []); idx.get(c).push(x); }
+  return idx;
+}
+
+export function linkNames(text, w, selfId) {
+  const idx = nameIndex(w, selfId);
+  let count = 0;
+  const para = p => {
+    const done = new Set();
+    const plain = s => {
+      let out = '', i = 0;
+      while (i < s.length) {
+        const hit = (idx.get(s[i]) || []).find(x => s.startsWith(x.text, i));
+        if (!hit) { out += s[i++]; continue; }
+        if (done.has(hit.title)) out += hit.text;
+        else { done.add(hit.title); count++; out += hit.text === hit.title ? `[[${hit.title}]]` : `[[${hit.title}|${hit.text}]]`; }
+        i += hit.text.length;
+      }
+      return out;
+    };
+    let out = '', last = 0;
+    for (const m of p.matchAll(KEEP)) { out += plain(p.slice(last, m.index)) + m[0]; last = m.index + m[0].length; }
+    return out + plain(p.slice(last));
+  };
+  const parts = text.split(/(\n\s*\n)/); // 空行（区切り）も残す
+  return { text: parts.map((p, i) => i % 2 ? p : para(p)).join(''), count };
+}
+
+// カードの本文と長い欄に書き込んだ姿（世界は変えない）
+export function linkCard(w, id) {
+  const n = w.notes[id], fields = { ...(n.fields || {}) };
+  const r = linkNames(n.body || '', w, id);
+  let count = r.count;
+  const long = new Set(templatesFor(w, n).flatMap(t => t.fields).filter(f => f.type === 'long').map(f => f.key));
+  for (const k of Object.keys(fields)) if (long.has(k) && typeof fields[k] === 'string') { const x = linkNames(fields[k], w, id); fields[k] = x.text; count += x.count; }
+  return { body: r.text, fields, count };
 }

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld, newNote, newLink } from '../app/js/model.js';
-import { sessionSet, placeRows } from '../app/js/session.js';
+import { sessionSet, placeRows, linkNames, linkCard } from '../app/js/session.js';
 
 function world() {
   const w = newWorld('テスト');
@@ -36,4 +36,59 @@ test('placeRows: path order, depth inside the set, prefix for ancestors outside 
     { id: '駅', depth: 1, prefix: '' },
     { id: '東京', depth: 0, prefix: '日本' },
   ]);
+});
+
+// ===== リンクを書き込む =====
+function names(...titles) {
+  const w = newWorld('テスト');
+  for (const t of titles) w.notes[t] = newNote({ id: t, title: t, kind: 'person' });
+  w.notes.self = newNote({ id: 'self', title: 'このメモ' });
+  return w;
+}
+
+test('linkNames: longest name first, every name in the paragraph', () => {
+  const r = linkNames('京子はK村駅前にいる。K村は静か。', names('京子', 'K村', 'K村駅前'), 'self');
+  assert.equal(r.text, '[[京子]]は[[K村駅前]]にいる。[[K村]]は静か。');
+  assert.equal(r.count, 3);
+});
+
+test('linkNames: once per paragraph', () => {
+  assert.equal(linkNames('京子と京子\n\n京子', names('京子'), 'self').text, '[[京子]]と京子\n\n[[京子]]');
+});
+
+test('linkNames: existing links, outside links and images are left alone', () => {
+  const src = '[[京子]]と[京子](https://x.y/京子)と![京子](img:a)';
+  const r = linkNames(src, names('京子'), 'self');
+  assert.equal(r.text, src);
+  assert.equal(r.count, 0);
+});
+
+test('linkNames: a title with a trailing (…) also matches without it', () => {
+  assert.equal(linkNames('小倉晴明が来た', names('小倉晴明(はるあき)'), 'self').text, '[[小倉晴明(はるあき)|小倉晴明]]が来た');
+});
+
+test('linkNames: not the card itself, not names shorter than 2', () => {
+  const w = names('A'); w.notes.self.title = '京子';
+  assert.equal(linkNames('京子とA', w, 'self').text, '京子とA');
+});
+
+test('linkNames: titles with ( ) ? and quotes are matched literally', () => {
+  const w = names('Exit Music (For A Film)', 'Why’d You Only Call Me When You’re High?');
+  assert.equal(linkNames('Exit Music (For A Film)を遊んだ', w, 'self').text, '[[Exit Music (For A Film)]]を遊んだ');
+  assert.equal(linkNames('次はWhy’d You Only Call Me When You’re High?だ', w, 'self').text, '次は[[Why’d You Only Call Me When You’re High?]]だ');
+});
+
+test('linkNames: a name inside a longer name links to the longer one only', () => {
+  assert.equal(linkNames('店主の妻と店主', names('店主', '店主の妻'), 'self').text, '[[店主の妻]]と[[店主]]');
+});
+
+test('linkCard: body and long fields only, the world is not changed', () => {
+  const w = names('京子');
+  w.notes.p = newNote({ id: 'p', title: '岩倉さん', kind: 'person', body: '京子の友達', fields: { 経歴: '京子と育つ', 口調: '京子っぽい' } });
+  const r = linkCard(w, 'p');
+  assert.equal(r.body, '[[京子]]の友達');
+  assert.equal(r.fields['経歴'], '[[京子]]と育つ');
+  assert.equal(r.fields['口調'], '京子っぽい');
+  assert.equal(r.count, 2);
+  assert.equal(w.notes.p.body, '京子の友達');
 });
