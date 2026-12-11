@@ -80,6 +80,49 @@ ok(node.includes('導入') && node.includes('始まり') && !node.includes('null
 await p.click('.ss-node button:has-text("K村")'); await wait(300);
 ok(await title() === 'K村', 'the point’s place opens its card');
 
+// ===== 5. 点検で見つかったもの =====
+// チャートの拡大は、保存（メモなど）のたびに戻らない
+await open(ids.S, '?focus=chart');
+const box = await p.locator('.ss-stage').boundingBox();
+await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await p.mouse.wheel(0, -400); await wait(300);
+const zoomed = await p.locator('.ss-stage .share-chart-layer').getAttribute('style');
+await p.fill('.ss-memo', 'チャートを見ながら'); await wait(900);
+ok(await p.locator('.ss-stage .share-chart-layer').getAttribute('style') === zoomed, 'the chart keeps its zoom when something is saved');
+// 打ってすぐ別のボタンを押しても、メモは消えない
+await open(ids.S, `?focus=${ids.kyoko}`);
+await p.fill('.ss-memo', 'すぐ押す'); await p.click('.ss-card button:has-text("会った")'); await wait(900);
+ok(await p.inputValue('.ss-memo') === 'すぐ押す' && (await sc()).live.memo === 'すぐ押す', 'typed memo survives an immediate click');
+// 名前で絞る欄は、打ち続けられる
+await p.click('.ss-search'); await p.keyboard.type('岩倉'); await wait(200);
+ok(await p.inputValue('.ss-search') === '岩倉' && await p.evaluate(() => document.activeElement?.classList.contains('ss-search')), 'the search box keeps its text and focus');
+ok(await p.locator(`.ss-list [data-ss="${ids.iwa}"]`).count() === 1 && await p.locator(`.ss-list [data-ss="${ids.kyoko}"]`).count() === 0, 'the list is filtered by the name');
+// 本文の中の絵も出る
+await p.evaluate(async id => {
+  const c = Object.assign(document.createElement('canvas'), { width: 4, height: 4 });
+  await __app.persist.putImage('imgt1', await new Promise(r => c.toBlob(r)));
+  __app.commit(w => { w.notes[id].body = '絵：![絵](img:imgt1)'; }, '絵');
+}, ids.kyoko); await wait(800);
+ok(await p.evaluate(() => (document.querySelector('.ss-card img[data-img="imgt1"]')?.src || '').startsWith('blob:')), 'a picture in the text loads');
+// 同じ名前のカードが2枚：このシナリオのほうへ飛ぶ
+const dup = await p.evaluate(({ S }) => {
+  const N = p => __app.newNote(p, { open: false });
+  const A = N({ kind: 'scenario', title: '別のシナリオ' });
+  N({ kind: 'person', title: '店主', parents: [A] });
+  const mine = N({ kind: 'person', title: '店主', parents: [S] });
+  const memo = N({ kind: 'note', title: '店の話', parents: [S], body: '[[店主]]に聞く' });
+  return { mine, memo };
+}, ids);
+await open(ids.S, `?focus=${dup.memo}`);
+await p.click('.ss-card a.nlink:has-text("店主")'); await wait(300);
+ok((await p.evaluate(() => location.hash)).includes(`focus=${dup.mine}`), 'a shared name opens this scenario’s card');
+// 駒のコピーができなかったときは、駒の中身を選べる形で出す
+await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); });
+await open(ids.S, `?focus=${ids.kyoko}`);
+await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); });
+await p.click('.ss-card button:has-text("駒をコピー")'); await wait(200); await p.click('#dlgOk'); await wait(300);
+ok(await p.evaluate(() => document.activeElement?.value?.includes('"kind":"character"')), 'the piece data is shown selected when copying fails');
+await p.click('#dlgCancel');
+
 ok(!errors.length, 'no page errors: ' + errors.join(' / '));
 done();
 await b.close();

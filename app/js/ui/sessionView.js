@@ -40,6 +40,8 @@ export function mount(el, ctx, arg) {
 
   // ===== 左：一覧 =====
   const search = h('input', { type: 'search', class: 'ss-search', placeholder: '名前で絞る', 'aria-label': '名前で絞る', oninput: () => { query = search.value.trim(); renderList(); } });
+  const sections = h('div', {});
+  list.append(search, sections); // 絞る欄は置いたまま（打っている途中で消さない）
   function renderList() {
     const W = w(), all = [...sessionSet(W, sid)].map(id => W.notes[id]).filter(Boolean);
     const met = new Set([...(sc().live?.met || []), ...(sc().live?.visited || [])]);
@@ -53,13 +55,14 @@ export function mount(el, ctx, arg) {
       const rows = k === 'place' ? placeRows(W, ns.map(n => n.id)).map(r => entry(r.id, W.notes[r.id].title || '名前なし', r)) : ns.sort(byTitle).map(n => entry(n.id, n.title || '名前なし'));
       secs.push(h('div', { class: 'ss-sec' }, h('h3', { class: 'ss-h' }, label, h('span', { class: 'n' }, String(ns.length))), ...rows));
     }
-    list.replaceChildren(search, ...secs);
+    sections.replaceChildren(...secs);
   }
 
   // ===== 真ん中：カード（読むだけ） =====
+  let mine = []; // このシナリオのカード（同じ名前が2枚あれば、こちらへ飛ぶ）
   const when = v => v ? formatTime(v.t, { track: w().tracks.find(t => t.id === v.tr), tz: v.tz, prec: v.prec, approx: v.approx, until: v.until }, w()) : '';
   const md = src => {
-    const div = h('div', { class: 'md', html: renderMarkdown(src, { resolveLink: t => findByTitle(w(), t) }) });
+    const div = h('div', { class: 'md', html: renderMarkdown(src, { resolveLink: t => mine.find(n => n.title === t) || findByTitle(w(), t) }) });
     div.addEventListener('click', e => { const a = e.target.closest('a.nlink'); if (!a) return; e.preventDefault(); if (a.dataset.note) go(a.dataset.note); });
     return div;
   };
@@ -92,9 +95,11 @@ export function mount(el, ctx, arg) {
     return out.length ? h('section', { class: 'ss-rel' }, h('h4', {}, '関係'), h('ul', {}, ...out)) : null;
   }
   function renderCard() {
+    const keep = cur === 'chart' && pz ? { ...pz.view } : null; // 保存のたびに描き直しても、チャートの拡大や位置は戻さない
     pz?.destroy?.(); pz = null;
     if (!valid(cur)) cur = sid;
-    if (cur === 'chart') return renderChart();
+    mine = [...sessionSet(w(), sid)].map(id => w().notes[id]);
+    if (cur === 'chart') return renderChart(keep);
     const W = w(), n = W.notes[cur], k = kindOf(n);
     const path = k === 'place' ? placePath(W, n.id).slice(0, -1) : n.at && W.notes[n.at] ? placePath(W, n.at) : [];
     const age = k === 'person' ? ageIn(W, n, sc()) : '';
@@ -108,7 +113,7 @@ export function mount(el, ctx, arg) {
     loadImages();
   }
   async function loadImages() {
-    for (const img of card.querySelectorAll('img[data-img]:not([src])')) { const u = await ctx.imageUrl(img.dataset.img).catch(() => null); if (u) img.src = u; }
+    for (const img of card.querySelectorAll('img[data-img]')) { const u = await ctx.imageUrl(img.dataset.img).catch(() => null); if (u) img.src = u; }
   }
   // ===== 下の操作：印・駒・文のコピー・リンク・編集 =====
   const live = () => sc().live || {};
@@ -126,25 +131,29 @@ export function mount(el, ctx, arg) {
     ].filter(Boolean);
   }
   // クリップボードへ。できなければ文を選んで知らせる（ダイアログは開いたまま）
-  async function copy(text, area) {
-    try { await navigator.clipboard.writeText(text); } catch { area?.select(); throw 'コピーできませんでした。選んでコピーしてください'; }
+  async function copy(text, area, body) {
+    try { await navigator.clipboard.writeText(text); } catch {
+      if (!area || area.value !== text) { body.querySelector('.ss-copy-fallback')?.remove(); area = h('textarea', { class: 'ss-copy-fallback', rows: 3, readonly: true, 'aria-label': 'コピーする中身' }, text); body.append(area); }
+      area.focus(); area.select();
+      throw 'コピーできませんでした。選んでコピーしてください';
+    }
   }
   function pieceDialog(n) {
     const name = h('input', { value: n.title || '', 'aria-label': '駒の名前' }), memo = h('textarea', { rows: 4, 'aria-label': '駒のメモ' });
-    ctx.openDialog({ title: 'ココフォリアの駒をコピー', ok: 'コピー',
+    const body = ctx.openDialog({ title: 'ココフォリアの駒をコピー', ok: 'コピー',
       body: h('div', { class: 'fields' }, h('label', {}, '駒の名前', name), h('label', {}, '駒のメモ', memo), h('p', { class: 'note-text' }, 'ココフォリアでは駒のメモをプレイヤーも見られます。')),
-      onSave: async () => { await copy(pieceJson(name.value.trim(), memo.value), memo); ctx.toast('ココフォリアの盤面に貼り付けてください'); } });
+      onSave: async () => { await copy(pieceJson(name.value.trim(), memo.value), null, body); ctx.toast('ココフォリアの盤面に貼り付けてください'); } });
   }
   function textDialog(n) {
     const sel = getSelection(), picked = sel && !sel.isCollapsed && card.contains(sel.anchorNode) ? sel.toString() : '';
     const area = h('textarea', { rows: 10, 'aria-label': 'コピーする文' }, plainText(picked || n.body || ''));
-    ctx.openDialog({ title: '文をコピー', ok: 'コピー', wide: true,
+    const body = ctx.openDialog({ title: '文をコピー', ok: 'コピー', wide: true,
       body: h('div', { class: 'fields' }, area, h('p', { class: 'note-text' }, 'チャットはプレイヤーにも見えます。秘密の所は消してから貼ってください。')),
-      onSave: async () => { await copy(area.value, area); ctx.toast('コピーしました'); } });
+      onSave: async () => { await copy(area.value, area, body); ctx.toast('コピーしました'); } });
   }
 
   // チャート：読むだけの図。点を押すと下に中身（場所・登場・アイテム・このあと）
-  function renderChart() {
+  function renderChart(keep) {
     const W = w(), C = sc().chart, pos = layoutChart(C), order = Object.values(C.nodes).sort((a, b) => pos[a.id].y - pos[b.id].y || pos[a.id].x - pos[b.id].x);
     if (!C.nodes[node]) node = order[0].id;
     const stage = h('div', { class: 'rd-stage ss-stage', 'aria-label': 'ストーリーチャート' }), layer = h('div', { class: 'share-chart-layer' });
@@ -154,7 +163,8 @@ export function mount(el, ctx, arg) {
     const title = id => W.notes[id]?.title || '';
     const draw = () => { const v = drawChart(layer, C, { readOnly: true, selected: node, cardTitle: title, placeLabel: title }); return v.drawEdges(); };
     pz = panZoom(stage, layer, { onClick: t => { if (t.dataset.node) { node = t.dataset.node; draw(); showNode(); } } });
-    const size = draw(); pz.fit(-24, -24, size.w + 48, size.h + 24, 1, 0.6);
+    const size = draw();
+    if (keep) { Object.assign(pz.view, keep); pz.apply(); } else pz.fit(-24, -24, size.w + 48, size.h + 24, 1, 0.6);
     function showNode() {
       const nd = C.nodes[node], t = NODE_TYPES[nd.type] || NODE_TYPES.memo, ids = xs => (xs || []).filter(id => W.notes[id]).map(nameBtn);
       const next = Object.values(C.edges).filter(e => e.from === nd.id && C.nodes[e.to]);
@@ -170,8 +180,9 @@ export function mount(el, ctx, arg) {
 
   // ===== 右：手元（メモ・進み具合・記録） =====
   const memo = h('textarea', { class: 'ss-memo', rows: 10, 'aria-label': 'セッションメモ', placeholder: 'セッション中のメモ（「終えて記録へ」で遊んだ記録に入ります）' });
-  const saveMemo = debounce(() => ctx.commit(W => { const s = W.notes[sid]; s.live = { memo: '', met: [], visited: [], ...s.live, memo: memo.value }; }, 'セッションメモ'), 600);
-  memo.addEventListener('input', saveMemo);
+  let dirty = false; // 打ったがまだ保存していない（そのあいだは描き直しでメモを書き換えない）
+  const saveMemo = debounce(() => { dirty = false; if (!sc()) return; ctx.commit(W => { const s = W.notes[sid]; s.live = { memo: '', met: [], visited: [], ...s.live, memo: memo.value }; }, 'セッションメモ'); }, 600);
+  memo.addEventListener('input', () => { dirty = true; saveMemo(); });
   const counts = h('div', { class: 'ss-counts' });
   const ask = (title, text, ok, fn) => ctx.openDialog({ title, ok, body: h('p', {}, text), onSave: fn });
   const endNight = () => ask('終えて記録へ', 'この夜のメモを「遊んだ記録」に入れます。会った人・訪れた場所の印は次の夜に持ち越します。', '記録に入れる', () => {
@@ -190,7 +201,7 @@ export function mount(el, ctx, arg) {
     const of = k => set.filter(id => kindOf(W.notes[id]) === k);
     const n = (marks, all) => (marks || []).filter(id => all.includes(id)).length;
     counts.replaceChildren(h('div', {}, `会った人 ${n(L.met, of('person'))}/${of('person').length}`), h('div', {}, `訪れた場所 ${n(L.visited, of('place'))}/${of('place').length}`));
-    if (document.activeElement !== memo) memo.value = L.memo || ''; // 打っている途中は書き換えない
+    if (!dirty && document.activeElement !== memo) memo.value = L.memo || ''; // 打っている途中・保存前は書き換えない
   }
 
   renderList(); renderCard(); renderSide();

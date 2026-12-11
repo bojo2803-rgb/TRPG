@@ -113,3 +113,27 @@ test('pieceJson: the CCFOLIA character clipboard shape', () => {
 test('plainText: links to their words, no images, no marks', () => {
   assert.equal(plainText('# 見出し\n**太字**と[[京子|あの人]]、![絵](img:a)[外](https://x.y)'), '見出し\n太字とあの人、外');
 });
+
+// ===== 点検で見つかったもの =====
+test('linkNames: a name already linked in the paragraph is not linked again (pressing twice changes nothing)', () => {
+  const w = names('京子');
+  assert.equal(linkNames('[[京子]]と京子', w, 'self').text, '[[京子]]と京子');
+  const once = linkNames('京子と京子', w, 'self').text;
+  assert.equal(linkNames(once, w, 'self').text, once);
+});
+
+test('linkNames: titles with [ ] | are skipped so the text is never broken', () => {
+  const w = names('A]B', 'C|D');
+  assert.equal(linkNames('A]BとC|D', w, 'self').text, 'A]BとC|D');
+});
+
+test('linkNames: an exact title beats a shortened one of the same length', () => {
+  assert.equal(linkNames('メイドさんが来た', names('メイドさん(吸血鬼)', 'メイドさん'), 'self').text, '[[メイドさん]]が来た');
+});
+
+test('sessionSet: places inside the stage are found even when a member place is reached first', () => {
+  const w = world();
+  w.notes['ホーム'] = newNote({ id: 'ホーム', title: 'ホーム', kind: 'place', parents: ['駅'] });
+  w.notes.S.chart = { nodes: { c1: { id: 'c1', title: '導入', type: 'event', place: '駅', cast: [], items: [], refs: [] } }, edges: {} };
+  assert.ok(sessionSet(w, 'S').has('ホーム'));
+});

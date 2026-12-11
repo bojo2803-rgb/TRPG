@@ -6,7 +6,7 @@ import { collator } from './util.js';
 // このシナリオのセッションで使うカード：メンバー、その所属の集団、舞台とその中の場所すべて、メンバーのいる場所（上の階層は入れない）
 export function sessionSet(w, sid) {
   const sc = w.notes[sid], out = new Set([...inScenario(w, sid), ...scenarioGroups(w, sid)]);
-  const down = id => { if (out.has(id) && id !== sc.at) return; out.add(id); for (const k of placeKids(w, id)) down(k.id); };
+  const seen = new Set(), down = id => { if (seen.has(id)) return; seen.add(id); out.add(id); for (const k of placeKids(w, id)) down(k.id); };
   if (sc?.at && w.notes[sc.at]) down(sc.at);
   for (const id of [...out]) { const at = w.notes[id]?.at; if (at && w.notes[at]) out.add(at); }
   out.delete(sid);
@@ -32,12 +32,12 @@ function nameIndex(w, selfId) {
   const all = [];
   for (const n of Object.values(w.notes)) {
     const t = n.title || '';
-    if (n.id === selfId || t.length < 2 || t === w.notes[selfId]?.title) continue;
+    if (n.id === selfId || t.length < 2 || t === w.notes[selfId]?.title || /[[\]|]/.test(t)) continue; // [ ] | の入った名前は書くとリンクが壊れる
     all.push({ text: t, title: t });
     const b = bare(t);
     if (b !== t && b.length >= 2) all.push({ text: b, title: t });
   }
-  all.sort((a, b) => b.text.length - a.text.length);
+  all.sort((a, b) => b.text.length - a.text.length || (a.text !== a.title) - (b.text !== b.title)); // 同じ長さなら、名前そのままを先に
   const idx = new Map();
   for (const x of all) { const c = x.text[0]; if (!idx.has(c)) idx.set(c, []); idx.get(c).push(x); }
   return idx;
@@ -47,7 +47,7 @@ export function linkNames(text, w, selfId) {
   const idx = nameIndex(w, selfId);
   let count = 0;
   const para = p => {
-    const done = new Set();
+    const done = new Set([...p.matchAll(/\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g)].map(m => m[1].trim())); // もうリンクのある名前は、この段落ではもう付けない
     const plain = s => {
       let out = '', i = 0;
       while (i < s.length) {
