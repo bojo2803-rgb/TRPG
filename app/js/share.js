@@ -25,7 +25,7 @@ export function scenarioPackage(w, sid, { sessions = false } = {}) {
     n.parents = n.parents.filter(p => ids.has(p));
     if (n.at && !ids.has(n.at)) delete n.at;
     if (n.origin && !ids.has(n.origin)) delete n.origin;
-    delete n.share;
+    delete n.share; delete n.live; // セッションの進み具合とメモは渡さない
     if (id === sid && !sessions) delete n.sessions;
     notes[id] = n;
   }

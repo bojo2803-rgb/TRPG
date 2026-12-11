@@ -51,3 +51,9 @@ test('importing gives every card a new id and never overwrites the receiving wor
   assert.deepEqual([l.a, l.b], [byTitle('アーミテッジ').id, byTitle('日記').id]);
   assert.throws(() => importPackage(newWorld(), { format: 'other' }), /シナリオ/);
 });
+
+test('the session progress (live) never goes into a shared package', () => {
+  const w = world();
+  w.notes.sc.live = { memo: '秘密のメモ', met: [], visited: [] };
+  assert.equal(scenarioPackage(w, 'sc').notes.sc.live, undefined);
+});

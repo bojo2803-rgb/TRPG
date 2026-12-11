@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld, newNote, newLink } from '../app/js/model.js';
-import { sessionSet, placeRows, linkNames, linkCard } from '../app/js/session.js';
+import { sessionSet, placeRows, linkNames, linkCard, sessionRecord, pieceJson, plainText } from '../app/js/session.js';
 
 function world() {
   const w = newWorld('テスト');
@@ -91,4 +91,25 @@ test('linkCard: body and long fields only, the world is not changed', () => {
   assert.equal(r.fields['口調'], '京子っぽい');
   assert.equal(r.count, 2);
   assert.equal(w.notes.p.body, '京子の友達');
+});
+
+// ===== 遊んだ記録とコピー =====
+test('sessionRecord: memo trimmed, then who was met and where they went', () => {
+  const w = world();
+  w.notes.S.live = { memo: ' メモ ', met: ['P', 'gone'], visited: ['K村'] };
+  assert.deepEqual(sessionRecord(w, 'S', '2026-12-11', 's1'), { id: 's1', date: '2026-12-11', who: '', memo: 'メモ\n\n会った人：P\n訪れた場所：K村' });
+});
+
+test('sessionRecord: nothing written, nothing marked → empty memo', () => {
+  const w = world();
+  w.notes.S.live = { memo: '', met: [], visited: [] };
+  assert.equal(sessionRecord(w, 'S', '2026-12-11', 's1').memo, '');
+});
+
+test('pieceJson: the CCFOLIA character clipboard shape', () => {
+  assert.equal(pieceJson('岩倉', ''), '{"kind":"character","data":{"name":"岩倉","memo":""}}');
+});
+
+test('plainText: links to their words, no images, no marks', () => {
+  assert.equal(plainText('# 見出し\n**太字**と[[京子|あの人]]、![絵](img:a)[外](https://x.y)'), '見出し\n太字とあの人、外');
 });
