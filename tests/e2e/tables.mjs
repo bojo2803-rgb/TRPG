@@ -68,6 +68,14 @@ ok((await hash()).includes(`sub=${s1.id}`), 'and opens that session screen');
 await p.evaluate(() => __app.go('people')); await wait(400);
 ok(!(await p.locator('#view').textContent()).includes('死亡'), 'the people list shows the world only');
 
+// 開いているセッションのシナリオが変わったら（元に戻すなど）、そのシナリオで開き直す
+const B = await p.evaluate(() => __app.newNote({ kind: 'scenario', title: 'B本' }, { open: false }));
+await p.goto(`${BASE}#/tables/${t.id}/session?sub=${s1.id}`); await p.waitForFunction(() => document.querySelector('.ss-card h2')); await wait(300);
+await p.evaluate(({ t, s, B }) => __app.commit(w => { w.tables[t].sessions.find(x => x.id === s).scenario = B; }, 'シナリオ'), { t: t.id, s: s1.id, B }); await wait(500);
+ok(await p.locator('.ss-card h2').textContent() === 'B本', 'the session screen follows a change of its scenario');
+await p.click('#undo'); await wait(500);
+ok(await p.locator('.ss-card h2').textContent() === 'S本', 'and follows it back on undo');
+
 // ===== 7. シナリオを消すと：回は残り「消えたシナリオ」 =====
 await p.evaluate(id => __app.deleteNote(id), ids.S); await wait(300);
 await p.click('#tablesBtn'); await wait(400);

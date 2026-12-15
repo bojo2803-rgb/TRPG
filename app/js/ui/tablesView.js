@@ -18,7 +18,8 @@ export function mount(el, ctx, arg) {
   const scTitle = id => w().notes[id] ? w().notes[id].title || '名前なし' : '消えたシナリオ';
   const openSession = (t, s) => ctx.go('tables', { open: t, mode: 'session', sub: s });
   // いま出すもの。卓やセッションが消えていれば、ひとつ上へ（アドレスも直す）
-  const what = () => !T() ? 'tree' : arg.mode !== 'session' || !S() ? 'table' : w().notes[S().scenario] ? 'session' : 'gone';
+  // セッションはシナリオごとに別の画面（元に戻すなどでシナリオが変われば開き直す）
+  const what = () => !T() ? 'tree' : arg.mode !== 'session' || !S() ? 'table' : w().notes[S().scenario] ? 'session:' + S().scenario : 'gone';
 
   function render() {
     inner?.destroy?.(); inner = null;

@@ -168,6 +168,7 @@ export function migrateWorld(d) {
   throw new Error('世界のデータではありません');
 }
 function fill(d) {
+  d.tables ||= {}; // 卓へ移した記録を d にも残す（読み込みは d を確かめてから、もう一度 d から開く。ノートは d と共有なので、移した後の形になる）
   const w = { ...newWorld(d.name), ...d };
   w.settings = { ...DEFAULT_SETTINGS(), ...d.settings, cal: { ...DEFAULT_SETTINGS().cal, ...d.settings?.cal } };
   for (const k of ['notes', 'links', 'boards', 'templates', 'maps', 'calendars', 'images', 'tagInfo', 'tables']) w[k] ||= {};

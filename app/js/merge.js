@@ -7,7 +7,7 @@
 import { uid } from './util.js';
 import { dropLines, migrateWorld } from './model.js';
 import { scrubChart } from './chart.js';
-import { cleanTables } from './tables.js';
+import { cleanTables, migrateTables } from './tables.js';
 
 const J = v => JSON.stringify(v);
 const COLLECTIONS = ['notes', 'links', 'boards', 'templates', 'maps', 'calendars', 'images', 'tagInfo', 'tables']; // tagInfo：タグの説明（タグの名前ごと）
@@ -106,5 +106,6 @@ function cleanup(w) {
     if (n.when && !tids.has(n.when.tr)) delete n.when;
     if (n.legs) n.legs = n.legs.filter(g => tids.has(g.tr));
   }
+  migrateTables(w); // 前の版のアプリのままの端末から、遊んだ記録が戻ってくることがある
   cleanTables(w);
 }

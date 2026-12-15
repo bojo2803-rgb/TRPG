@@ -129,3 +129,20 @@ test('merge keeps a table added on the other device', () => {
   const { world: m } = mergeWorlds(b, l, r);
   assert.equal(m.tables.t1.name, '卓');
 });
+
+test('migrating the same old object twice keeps the moved records (import validates, then opens)', () => {
+  const w = world(); oldScenario(w); w.version = 4; delete w.tables;
+  const d = JSON.parse(JSON.stringify(w));
+  migrateWorld(d);
+  const m = migrateWorld(d);
+  assert.deepEqual(m.tables['t-legacy']?.sessions.map(s => s.id), ['s1', 'live-S']);
+});
+
+test('a Drive merge moves old-format records that come back from another device', () => {
+  const b = world(), l = JSON.parse(JSON.stringify(b)), r = JSON.parse(JSON.stringify(b));
+  oldScenario(r);
+  const { world: m } = mergeWorlds(b, l, r);
+  assert.deepEqual(m.tables['t-legacy']?.sessions.map(s => s.id), ['s1', 'live-S']);
+  assert.equal(m.notes.S.sessions, undefined);
+  assert.equal(m.notes.S.live, undefined);
+});
