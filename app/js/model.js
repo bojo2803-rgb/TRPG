@@ -3,8 +3,9 @@
 import { uid, clone } from './util.js';
 import { T, isT, fromDays, wallToUtc } from './cal/time.js';
 import { scrubChart } from './chart.js';
+import { migrateTables, cleanTables } from './tables.js';
 
-export const FORMAT = 'trpg-world', VERSION = 4;
+export const FORMAT = 'trpg-world', VERSION = 5;
 
 export const DEFAULT_SETTINGS = () => ({
   tz: 'Asia/Tokyo',
@@ -17,7 +18,7 @@ export const DEFAULT_SETTINGS = () => ({
 });
 
 // カード { id, kind, title, body, tags, color, fields, parents（まとめの親）, collapsed（まとめをたたむ）,
-//          when（時系列マップ上の位置）, legs（主体の区間）, origin（分身の元）, sessions（シナリオの遊んだ記録）,
+//          when（時系列マップ上の位置）, legs（主体の区間）, origin（分身の元）,
 //          at（場所：ロケーションの id。人物＝いる所・アイテム＝ある所・集団＝拠点・シナリオ＝舞台・出来事＝起きた所） }
 // 種類：付箋（アイデア）と、要素（人物・シナリオ・アイテム・集団・ロケーション。自分のボードを持ち、付箋をそこに貼る）
 export const KINDS = {
@@ -42,7 +43,7 @@ export function newWorld(name = '新しい世界') {
   const w = {
     format: FORMAT, version: VERSION, id: uid('w'), name,
     settings: DEFAULT_SETTINGS(),
-    notes: {}, links: {}, boards: {}, templates: {}, maps: {}, calendars: {}, images: {}, tagInfo: {},
+    notes: {}, links: {}, boards: {}, templates: {}, maps: {}, calendars: {}, images: {}, tagInfo: {}, tables: {},
     tracks: [{ id: 'main', name: '本線', lane: 0, color: 0, cal: 'west', from: T(-5040344048455), to: T(2488070) }],
   };
   const b = newBoard({ name: 'コルクボード' });
@@ -121,6 +122,7 @@ export function deleteNote(w, id) {
     if (o.at === id) delete o.at;
     if (o.chart) scrubChart(o.chart, x => x !== id);
   }
+  cleanTables(w);
 }
 
 // ロケーションの入れ子：上のロケーション（最初のもの）をたどる。輪になっていても止まる
@@ -168,7 +170,7 @@ export function migrateWorld(d) {
 function fill(d) {
   const w = { ...newWorld(d.name), ...d };
   w.settings = { ...DEFAULT_SETTINGS(), ...d.settings, cal: { ...DEFAULT_SETTINGS().cal, ...d.settings?.cal } };
-  for (const k of ['notes', 'links', 'boards', 'templates', 'maps', 'calendars', 'images', 'tagInfo']) w[k] ||= {};
+  for (const k of ['notes', 'links', 'boards', 'templates', 'maps', 'calendars', 'images', 'tagInfo', 'tables']) w[k] ||= {};
   for (const n of Object.values(w.notes)) { n.tags ||= []; n.parents ||= []; n.fields ||= {}; n.body ??= ''; n.title ??= ''; }
   for (const b of Object.values(w.boards)) { b.items ||= {}; b.collapsed ||= []; }
   for (const m of Object.values(w.maps)) { m.pins ||= []; for (const p of m.pins) p.id ||= uid('p'); m.lines ||= []; }
@@ -179,6 +181,8 @@ function fill(d) {
   if (v < 3) for (const t of builtinTemplates()) if (!w.templates[t.id]) w.templates[t.id] = t;
   // 3 → 4：年齢の欄をやめる（年齢はシナリオの時期と生年月日から数える）。入れてあった値は消さない
   if (v < 4) for (const id of ['tpl-person', 'tpl-coc6']) if (w.templates[id]) w.templates[id].fields = w.templates[id].fields.filter(f => f.key !== '年齢' && !(id === 'tpl-coc6' && f.key === '生年月日'));
+  // 4 → 5：シナリオの遊んだ記録を卓に移す（版にかかわらず毎回：古いデータが戻ってきても移す）
+  migrateTables(w);
   w.version = VERSION;
   for (const n of Object.values(w.notes)) n.kind = kindOf(n);
   for (const t of Object.values(w.templates)) t.kinds ||= [];

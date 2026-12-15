@@ -7,9 +7,11 @@
 import { uid } from './util.js';
 import { dropLines, migrateWorld } from './model.js';
 import { scrubChart } from './chart.js';
+import { cleanTables } from './tables.js';
 
 const J = v => JSON.stringify(v);
-const COLLECTIONS = ['notes', 'links', 'boards', 'templates', 'maps', 'calendars', 'images', 'tagInfo']; // tagInfo：タグの説明（タグの名前ごと）
+const COLLECTIONS = ['notes', 'links', 'boards', 'templates', 'maps', 'calendars', 'images', 'tagInfo', 'tables']; // tagInfo：タグの説明（タグの名前ごと）
+// shortcut: one table edited on two devices keeps one side's version; merge per field if GMs share devices mid-session
 
 // 同じ世界のファイル（AIなどが直して返したもの）を、いまの世界に書き込む：ファイルにあるカードなどはファイルの内容にし、
 // ファイルにないものはそのまま（消さない）。ファイルが持っていない集まり（テンプレートなど）にはさわらない。戻り値：{ changed, added }
@@ -104,4 +106,5 @@ function cleanup(w) {
     if (n.when && !tids.has(n.when.tr)) delete n.when;
     if (n.legs) n.legs = n.legs.filter(g => tids.has(g.tr));
   }
+  cleanTables(w);
 }
