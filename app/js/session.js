@@ -77,16 +77,7 @@ export function linkCard(w, id) {
   return { body: r.text, fields, count };
 }
 
-// ===== 遊んだ記録とコピー =====
-// その夜の記録：メモと、その時点の印（会った人・訪れた場所）
-export function sessionRecord(w, sid, date, id) {
-  const live = w.notes[sid]?.live || {}, names = ids => (ids || []).map(x => w.notes[x]?.title).filter(Boolean).join('、');
-  const met = names(live.met), visited = names(live.visited);
-  const marks = [met && `会った人：${met}`, visited && `訪れた場所：${visited}`].filter(Boolean).join('\n');
-  const memo = (live.memo || '').trim();
-  return { id, date, who: '', memo: [memo, marks].filter(Boolean).join('\n\n') };
-}
-
+// ===== コピー =====
 // ココフォリアの駒（クリップボード機能の character 形式）
 export const pieceJson = (name, memo) => JSON.stringify({ kind: 'character', data: { name, memo } });
 

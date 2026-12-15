@@ -12,7 +12,7 @@ const $ = id => document.getElementById(id);
 const PREF = 'trpg-app-last';
 const pref = { get() { try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch { return {}; } }, set(p) { try { localStorage.setItem(PREF, JSON.stringify({ ...pref.get(), ...p })); } catch { /* 保存できない環境 */ } } };
 
-// 画面の一覧（左の切り替え）。load は初めて開くときに読み込む。other：「ほかの見方」にまとめるもの
+// 画面の一覧（左の切り替え）。load は初めて開くときに読み込む。other：「ほかの見方」にまとめるもの。hidden：左には出さない（上の「卓」から開く）
 const kindTab = k => () => import('./ui/kindView.js').then(m => m.tabs[k]);
 const VIEWS = [
   { id: 'people', label: '人物', load: kindTab('person') },
@@ -26,6 +26,7 @@ const VIEWS = [
   { id: 'graph', label: 'グラフ', other: true, load: () => import('./ui/graph.js') },
   { id: 'tags', label: 'タグ', other: true, load: () => import('./ui/tagsView.js') },
   { id: 'templates', label: 'テンプレート', other: true, load: () => import('./ui/templates.js') },
+  { id: 'tables', label: '卓', hidden: true, load: () => import('./ui/tablesView.js') },
 ];
 const KIND_VIEWS = new Set(Object.values(KINDS).map(k => k.tab));
 // 前の版の画面の名前（家系図は人物の中へ、地図はロケーションの中へ移った）
@@ -155,7 +156,7 @@ function pushRoute(replace = false) {
 function renderNav() {
   const btn = v => h('button', { type: 'button', class: v.other ? 'other' : '', 'data-id': v.id, 'aria-current': v.id === viewId ? 'page' : 'false', onclick: () => { peek?.close(); showView(v.id); } }, v.label);
   $('views').replaceChildren(
-    ...VIEWS.filter(v => !v.other).map(btn),
+    ...VIEWS.filter(v => !v.other && !v.hidden).map(btn),
     h('div', { class: 'nav-h' }, 'ほかの見方'),
     ...VIEWS.filter(v => v.other).map(btn),
     h('button', { type: 'button', class: 'nav-more', 'aria-label': 'ほかの見方', onclick: e => menuAt(e.currentTarget, 'ほかの見方', VIEWS.filter(v => v.other).map(v => [v.label, () => { peek?.close(); showView(v.id); }])) }, '…'),

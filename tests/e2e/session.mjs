@@ -1,4 +1,4 @@
-// セッション画面：名前にリンクを付ける（編集画面）、3列の画面（一覧・カード・リンク・戻る進む・チャート）、右の欄（印・メモ・記録・コピー）
+// セッション画面：名前にリンクを付ける（編集画面）、3列の画面（一覧・カード・リンク・戻る進む・チャート）、卓のセッション（印・メモ・状態・書き足し・出来事・コピー）、シナリオの「読む」
 import { launch, openApp, ok, done, BASE } from './lib.mjs';
 const b = await launch();
 const { p, errors, ctx } = await openApp(b);
@@ -48,19 +48,39 @@ ok(await title() === 'S本', 'an unknown card falls back to the scenario');
 await open(ids.bare);
 ok(await p.locator('.ss-list [data-ss]').count() === 1 && await title() === '空のシナリオ', 'a bare scenario opens with only its overview');
 
-// ===== 3. 右の欄と操作：印・メモ・記録・駒・編集・コピーの失敗 =====
-const sc = () => p.evaluate(id => __app.world.notes[id], ids.S);
-await open(ids.S, `?focus=${ids.kyoko}`);
+// ===== 3. 卓のセッション：印・メモ・状態・書き足し・出来事・駒・編集・コピーの失敗。卓ごとに別 =====
+const T = await p.evaluate(async S => {
+  const { newTable, startSession } = await import('./js/tables.js');
+  const a = newTable('金曜の卓'), b = newTable('土曜の卓');
+  const sa = startSession(a, S, '2026-12-15'), sb = startSession(b, S, '2026-12-16');
+  __app.commit(w => { w.tables[a.id] = a; w.tables[b.id] = b; }, '卓');
+  return { a: a.id, sa: sa.id, b: b.id, sb: sb.id };
+}, ids.S);
+const tb = id => p.evaluate(id => __app.world.tables[id], id);
+const openT = async (t, s, focus = '') => { await p.goto(`${BASE}#/tables/${t}/session?sub=${s}${focus && `&focus=${focus}`}`); await p.waitForFunction(() => window.__app && document.querySelector('.ss-card h2')); await wait(400); };
+await openT(T.a, T.sa, ids.kyoko);
+ok(await title() === '京子', 'the table session opens on the card in the address');
 await p.click('.ss-card button:has-text("会った")'); await wait(300);
 ok((await p.locator('.ss-side').textContent()).includes('会った人 1/2'), 'met count on the right');
+ok((await tb(T.a)).progress[ids.S].met.includes(ids.kyoko), 'the mark is kept in the table');
 ok(await p.locator(`[data-ss="${ids.kyoko}"] .ss-dot`).count() === 1, 'the list marks who was met');
 await p.fill('.ss-memo', 'メモ1'); await wait(900);
 await p.reload(); await p.waitForFunction(() => document.querySelector('.ss-memo')); await wait(400);
-ok(await p.inputValue('.ss-memo') === 'メモ1', 'the memo is kept');
-await p.click('.ss-side button:has-text("終えて記録へ")'); await wait(200); await p.click('#dlgOk'); await wait(400);
-const rec = (await sc()).sessions;
-ok(rec?.length === 1 && rec[0].memo.startsWith('メモ1') && rec[0].memo.includes('会った人：京子'), 'the night goes into the play record: ' + JSON.stringify(rec));
-ok(await p.inputValue('.ss-memo') === '' && (await p.locator('.ss-side').textContent()).includes('会った人 1/2'), 'memo cleared, marks kept');
+ok(await p.inputValue('.ss-memo') === 'メモ1' && (await tb(T.a)).sessions[0].memo === 'メモ1', 'the memo is kept in the session');
+ok(await p.locator('.ss-side button:has-text("終えて記録へ"), .ss-side button:has-text("進み具合を消す")').count() === 0, 'the old record buttons are gone');
+await p.click('.ss-card button:has-text("この卓での状態")'); await wait(200);
+await p.fill('#dlgBody input', '死亡'); await p.click('#dlgOk'); await wait(300);
+ok(await p.locator('.ss-card .ss-state').textContent() === '死亡', 'the state shows on the card');
+ok((await p.locator(`[data-ss="${ids.kyoko}"]`).textContent()).includes('死亡'), 'the state shows in the list');
+ok((await p.evaluate(id => __app.world.notes[id], ids.kyoko)).state === undefined, 'the world card is untouched');
+await p.click('.ss-card button:has-text("この卓で書き足す")'); await wait(200);
+await p.fill('#dlgBody textarea', '秘密を話した'); await p.click('#dlgOk'); await wait(300);
+const tsec = await p.locator('.ss-card .ss-table').textContent();
+ok(tsec.includes('この卓で') && tsec.includes('秘密を話した') && tsec.includes('第1回'), 'the addition shows under the card: ' + tsec);
+await p.click('.ss-side button:has-text("この卓の出来事")'); await wait(200);
+await p.fill('#dlgBody input[aria-label="題"]', '屋敷が燃えた'); await p.fill('#dlgBody input[aria-label="いつ"]', '2日目の夜'); await p.click('#dlgOk'); await wait(300);
+const ev = (await tb(T.a)).events[0];
+ok(ev?.title === '屋敷が燃えた' && ev.when === '2日目の夜' && ev.session === T.sa, 'a table event is added: ' + JSON.stringify(ev));
 await p.click('.ss-card button:has-text("駒をコピー")'); await wait(200); await p.click('#dlgOk'); await wait(300);
 ok(await p.evaluate(() => navigator.clipboard.readText()) === '{"kind":"character","data":{"name":"京子","memo":""}}', 'the CCFOLIA piece is on the clipboard');
 await p.click('.ss-card button:has-text("編集")'); await wait(500);
@@ -71,6 +91,13 @@ await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(ne
 await p.click('.ss-card button:has-text("文をコピー")'); await wait(200); await p.click('#dlgOk'); await wait(300);
 ok((await p.locator('#dlgErr').textContent()).includes('コピーできませんでした。選んでコピーしてください'), 'a refused copy says so');
 await p.click('#dlgCancel');
+// 同じシナリオを別の卓で：印も状態も持ち越さない
+await openT(T.b, T.sb, ids.kyoko);
+ok((await p.locator('.ss-side').textContent()).includes('会った人 0/2') && await p.locator('.ss-card .ss-state').count() === 0 && await p.locator('.ss-card .ss-table').count() === 0, 'another table has its own marks and states');
+// シナリオの「読む」：読むだけ（手元も印もない）
+await open(ids.S, `?focus=${ids.kyoko}`);
+ok(await p.locator('.ss-side').count() === 0 && await p.locator('.ss-card button:has-text("会った"), .ss-card button:has-text("この卓")').count() === 0, 'reading mode has no table controls');
+ok(await p.locator('.seg button:has-text("読む")').count() === 1, 'the scenario mode is called 読む');
 
 // ===== 4. チャート：点の中身と、そこから場所へ =====
 await p.evaluate(({ S, k, kyoko }) => __app.commit(w => { w.notes[S].chart = { nodes: { c1: { id: 'c1', title: '導入', type: 'event', place: k, cast: [kyoko], items: [], refs: [], body: '始まり' } }, edges: {} }; }, 'チャート'), ids);
@@ -82,16 +109,16 @@ ok(await title() === 'K村', 'the point’s place opens its card');
 
 // ===== 5. 点検で見つかったもの =====
 // チャートの拡大は、保存（メモなど）のたびに戻らない
-await open(ids.S, '?focus=chart');
+await openT(T.a, T.sa, 'chart');
 const box = await p.locator('.ss-stage').boundingBox();
 await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await p.mouse.wheel(0, -400); await wait(300);
 const zoomed = await p.locator('.ss-stage .share-chart-layer').getAttribute('style');
 await p.fill('.ss-memo', 'チャートを見ながら'); await wait(900);
 ok(await p.locator('.ss-stage .share-chart-layer').getAttribute('style') === zoomed, 'the chart keeps its zoom when something is saved');
 // 打ってすぐ別のボタンを押しても、メモは消えない
-await open(ids.S, `?focus=${ids.kyoko}`);
+await openT(T.a, T.sa, ids.kyoko);
 await p.fill('.ss-memo', 'すぐ押す'); await p.click('.ss-card button:has-text("会った")'); await wait(900);
-ok(await p.inputValue('.ss-memo') === 'すぐ押す' && (await sc()).live.memo === 'すぐ押す', 'typed memo survives an immediate click');
+ok(await p.inputValue('.ss-memo') === 'すぐ押す' && (await tb(T.a)).sessions[0].memo === 'すぐ押す', 'typed memo survives an immediate click');
 // 名前で絞る欄は、打ち続けられる
 await p.click('.ss-search'); await p.keyboard.type('岩倉'); await wait(200);
 ok(await p.inputValue('.ss-search') === '岩倉' && await p.evaluate(() => document.activeElement?.classList.contains('ss-search')), 'the search box keeps its text and focus');

@@ -1,4 +1,6 @@
-// セッション画面：ココフォリアの横に開いておく GM の手元。左に一覧、真ん中にカードを1枚（読むだけ）、右に手元（メモ・進み具合）。
+// セッション画面：ココフォリアの横に開いておく GM の手元。左に一覧、真ん中にカードを1枚（読むだけ）。
+// 卓のセッションとして開くと（table・session）、右に手元（メモ・進み具合・この卓の出来事）、カードにこの卓での状態と書き足し。
+// 卓なし（シナリオの「読む」）は読むだけ。
 // 本文の [[ ]] リンクや関係を押すと真ん中が入れ替わり、「← 戻る」「進む →」でたどれる。どのカードを見ているかはアドレスに残す
 import { h, byTitle, uid, debounce } from '../util.js';
 import { KINDS, kindOf, placePath, templatesFor, bornOf, findByTitle } from '../model.js';
@@ -8,21 +10,27 @@ import { ageIn } from './elements.js';
 import { drawChart } from './chartView.js';
 import { layoutChart, NODE_TYPES } from '../chart.js';
 import { panZoom } from './panzoom.js';
-import { sessionSet, placeRows, applyLinks, sessionRecord, pieceJson, plainText } from '../session.js';
+import { sessionSet, placeRows, applyLinks, pieceJson, plainText } from '../session.js';
+import { toggleMark, setState, addNote } from '../tables.js';
 
 const LIST_KINDS = [['person', '人物'], ['group', '集団'], ['place', '場所'], ['item', 'アイテム'], ['note', '付箋']];
 // つながりの名前（自分から見て）
 const REL = { parent: ['子', '親'], spouse: ['配偶者', '配偶者'], member: ['所属', 'メンバー'], holds: ['持ち物', '持ち主'], order: ['次', '前'], ancestor: ['子孫', '先祖'] };
 
 export function mount(el, ctx, arg) {
-  const sid = arg.scenario;
+  const sid = arg.scenario, tid = arg.table, sesId = arg.session;
   const list = h('aside', { class: 'ss-list', 'aria-label': 'このシナリオのカード' });
   const card = h('main', { class: 'ss-card', 'aria-live': 'polite' });
   const side = h('aside', { class: 'ss-side', 'aria-label': '手元' });
   const toggle = (box, label) => h('button', { type: 'button', class: 'btn small', 'aria-expanded': 'false', onclick: e => { const on = box.classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', String(on)); } }, label);
   const bar = h('div', { class: 'ss-drawers' }, toggle(list, '一覧'), h('span', { class: 'sp' }), toggle(side, '手元'));
-  el.append(bar, h('div', { class: 'ss-wrap' }, list, card, side));
+  el.append(tid ? bar : h('div', { class: 'ss-drawers' }, toggle(list, '一覧')), h('div', { class: 'ss-wrap' + (tid ? '' : ' no-side') }, list, card, tid ? side : null));
   const w = () => ctx.world, sc = () => w().notes[sid];
+  // この卓（卓なしなら null）：進み具合・カードの違い・セッション
+  const tb = () => tid ? w().tables[tid] : null, ses = () => tb()?.sessions.find(s => s.id === sesId);
+  const prog = () => tb()?.progress[sid] || { met: [], visited: [] };
+  const diff = id => tb()?.notes[id];
+  const nth = id => { const s = tb()?.sessions.find(x => x.id === id); return s ? `第${s.n}回` : ''; };
   const valid = id => id === 'chart' ? !!Object.keys(sc()?.chart?.nodes || {}).length : !!w().notes[id];
   let cur = valid(arg.focus) ? arg.focus : sid, trail = [], ahead = [], query = '', pz = null, node = null;
 
@@ -33,7 +41,8 @@ export function mount(el, ctx, arg) {
   const back = () => { if (!trail.length) return; ahead.push(cur); cur = trail.pop(); changed(); };
   const fwd = () => { if (!ahead.length) return; trail.push(cur); cur = ahead.pop(); changed(); };
   function changed() {
-    ctx.setRoute({ open: sid, mode: 'session', ...(cur !== sid && { focus: cur }) }, { replace: true });
+    const focus = cur !== sid && { focus: cur };
+    ctx.setRoute(tid ? { open: tid, mode: 'session', sub: sesId, ...focus } : { open: sid, mode: 'session', ...focus }, { replace: true });
     list.classList.remove('open');
     renderList(); renderCard();
   }
@@ -44,10 +53,11 @@ export function mount(el, ctx, arg) {
   list.append(search, sections); // 絞る欄は置いたまま（打っている途中で消さない）
   function renderList() {
     const W = w(), all = [...sessionSet(W, sid)].map(id => W.notes[id]).filter(Boolean);
-    const met = new Set([...(sc().live?.met || []), ...(sc().live?.visited || [])]);
+    const met = new Set([...prog().met, ...prog().visited]);
     const hit = n => !query || (n.title || '').includes(query);
     const entry = (id, label, extra = {}) => h('button', { type: 'button', class: 'ss-entry', 'data-ss': id, 'aria-current': String(cur === id), style: extra.depth ? { paddingLeft: 8 + extra.depth * 14 + 'px' } : null, onclick: () => go(id) },
-      extra.prefix ? h('span', { class: 'ss-prefix' }, extra.prefix + ' › ') : null, label, met.has(id) ? h('span', { class: 'ss-dot', 'aria-label': '印あり' }, '●') : null);
+      extra.prefix ? h('span', { class: 'ss-prefix' }, extra.prefix + ' › ') : null, label,
+      diff(id)?.state ? h('span', { class: 'ss-st' }, diff(id).state) : null, met.has(id) ? h('span', { class: 'ss-dot', 'aria-label': '印あり' }, '●') : null);
     const secs = [h('div', { class: 'ss-sec' }, entry(sid, '概要'), valid('chart') ? entry('chart', 'チャート') : null)];
     for (const [k, label] of LIST_KINDS) {
       const ns = all.filter(n => kindOf(n) === k && hit(n));
@@ -104,26 +114,31 @@ export function mount(el, ctx, arg) {
     const path = k === 'place' ? placePath(W, n.id).slice(0, -1) : n.at && W.notes[n.at] ? placePath(W, n.at) : [];
     const age = k === 'person' ? ageIn(W, n, sc()) : '';
     card.replaceChildren(nav(), h('article', { class: 'ss-article' },
-      h('div', { class: 'ss-title' }, h('span', { class: `kind-badge k-${k}` }, KINDS[k].label), h('h2', {}, n.title || '（名前なし）')),
+      h('div', { class: 'ss-title' }, h('span', { class: `kind-badge k-${k}` }, KINDS[k].label), h('h2', {}, n.title || '（名前なし）'),
+        diff(n.id)?.state ? h('span', { class: 'ss-state', title: `この卓で（${nth(diff(n.id).stateSession) || '回は不明'}）` }, diff(n.id).state) : null),
       n.pic ? h('img', { class: 'ss-pic', alt: '', 'data-img': n.pic }) : null,
       k === 'person' && bornOf(W, n) ? row('生年月日', when(bornOf(W, n)) + (age ? `（${age}）` : '')) : null,
       path.length ? row(k === 'place' ? '上の場所' : '場所', crumbs(path)) : null,
-      ...fields(n), n.body ? md(n.body) : null, relations(n)),
+      ...fields(n), n.body ? md(n.body) : null, relations(n), tableAdds(n)),
       h('div', { class: 'ss-actions' }, ...actions(n)));
     loadImages();
+  }
+  function tableAdds(n) {
+    const adds = diff(n.id)?.adds || [];
+    return adds.length ? h('section', { class: 'ss-rel ss-table' }, h('h4', {}, 'この卓で'), h('ul', {}, ...adds.map(a => h('li', {}, nth(a.session) ? h('span', { class: 'lbl' }, nth(a.session)) : null, ' ', a.text)))) : null;
   }
   async function loadImages() {
     for (const img of card.querySelectorAll('img[data-img]')) { const u = await ctx.imageUrl(img.dataset.img).catch(() => null); if (u) img.src = u; }
   }
-  // ===== 下の操作：印・駒・文のコピー・リンク・編集 =====
-  const live = () => sc().live || {};
-  const mark = (key, id, label) => ctx.commit(W => { const s = W.notes[sid]; s.live = { memo: '', met: [], visited: [], ...s.live }; const l = s.live[key]; s.live[key] = l.includes(id) ? l.filter(x => x !== id) : [...l, id]; }, label);
+  // ===== 下の操作：印・この卓での状態と書き足し・駒・文のコピー・リンク・編集 =====
   function actions(n) {
     const k = kindOf(n), btn = (label, fn, extra = {}) => h('button', { type: 'button', class: 'btn small', onclick: fn, ...extra }, label);
-    const markBtn = (key, label) => btn(label, () => mark(key, n.id, `${label}印`), { 'aria-pressed': String((live()[key] || []).includes(n.id)) });
+    const markBtn = (key, label) => btn(label, () => ctx.commit(W => toggleMark(W.tables[tid], sid, key, n.id), `${label}印`), { 'aria-pressed': String(prog()[key].includes(n.id)) });
     return [
-      k === 'person' || k === 'group' ? markBtn('met', '会った') : null,
-      k === 'place' ? markBtn('visited', '訪れた') : null,
+      tid && (k === 'person' || k === 'group') ? markBtn('met', '会った') : null,
+      tid && k === 'place' ? markBtn('visited', '訪れた') : null,
+      tid ? btn('この卓での状態', () => stateDialog(n)) : null,
+      tid ? btn('この卓で書き足す', () => addDialog(n)) : null,
       k === 'person' ? btn('駒をコピー', () => pieceDialog(n)) : null,
       btn('文をコピー', () => textDialog(n)),
       btn('名前にリンクを付ける', () => applyLinks(ctx, n.id)),
@@ -137,6 +152,19 @@ export function mount(el, ctx, arg) {
       area.focus(); area.select();
       throw 'コピーできませんでした。選んでコピーしてください';
     }
+  }
+  function stateDialog(n) {
+    const input = h('input', { value: diff(n.id)?.state || '', list: 'ss-states', 'aria-label': 'この卓での状態' });
+    ctx.openDialog({ title: `この卓での状態：${n.title || '名前なし'}`, ok: '決める',
+      body: h('div', { class: 'fields' }, h('label', {}, 'ひとことで（空にすると消えます）', input), h('datalist', { id: 'ss-states' }, ...['死亡', '行方不明', '逮捕'].map(v => h('option', { value: v }))),
+        h('p', { class: 'note-text' }, 'この卓の中だけのことです。世界のカードは変わりません。')),
+      onSave: () => ctx.commit(W => setState(W.tables[tid], n.id, input.value.trim(), sesId), 'この卓での状態') });
+  }
+  function addDialog(n) {
+    const text = h('textarea', { rows: 4, 'aria-label': 'この卓で書き足すこと' });
+    ctx.openDialog({ title: `この卓で書き足す：${n.title || '名前なし'}`, ok: '書き足す',
+      body: h('div', { class: 'fields' }, text, h('p', { class: 'note-text' }, 'この卓の中だけのことです。世界のカードは変わりません。')),
+      onSave: () => { if (!text.value.trim()) throw '書くことを入れてください'; ctx.commit(W => addNote(W.tables[tid], n.id, text.value.trim(), sesId), 'この卓で書き足す'); } });
   }
   function pieceDialog(n) {
     const name = h('input', { value: n.title || '', 'aria-label': '駒の名前' }), memo = h('textarea', { rows: 4, 'aria-label': '駒のメモ' });
@@ -178,35 +206,35 @@ export function mount(el, ctx, arg) {
     showNode();
   }
 
-  // ===== 右：手元（メモ・進み具合・記録） =====
-  const memo = h('textarea', { class: 'ss-memo', rows: 10, 'aria-label': 'セッションメモ', placeholder: 'セッション中のメモ（「終えて記録へ」で遊んだ記録に入ります）' });
+  // ===== 右：手元（この卓のセッションだけ：メモ・進み具合・この卓の出来事） =====
+  const memo = h('textarea', { class: 'ss-memo', rows: 10, 'aria-label': 'セッションメモ', placeholder: 'このセッションのメモ（卓の画面にも出ます）' });
   let dirty = false; // 打ったがまだ保存していない（そのあいだは描き直しでメモを書き換えない）
-  const saveMemo = debounce(() => { dirty = false; if (!sc()) return; ctx.commit(W => { const s = W.notes[sid]; s.live = { memo: '', met: [], visited: [], ...s.live, memo: memo.value }; }, 'セッションメモ'); }, 600);
+  const saveMemo = debounce(() => { dirty = false; if (!ses()) return; ctx.commit(W => { const s = W.tables[tid]?.sessions.find(x => x.id === sesId); if (s) s.memo = memo.value; }, 'セッションメモ'); }, 600);
   memo.addEventListener('input', () => { dirty = true; saveMemo(); });
   const counts = h('div', { class: 'ss-counts' });
-  const ask = (title, text, ok, fn) => ctx.openDialog({ title, ok, body: h('p', {}, text), onSave: fn });
-  const endNight = () => ask('終えて記録へ', 'この夜のメモを「遊んだ記録」に入れます。会った人・訪れた場所の印は次の夜に持ち越します。', '記録に入れる', () => {
-    if (memo.value !== (live().memo || '')) saveMemo.flush(); // 打ったばかりのメモも記録に入れる
-    const rec = sessionRecord(w(), sid, new Date().toLocaleDateString('sv'), uid('s'));
-    ctx.commit(W => { const s = W.notes[sid]; s.sessions = [...(s.sessions || []), rec]; s.live = { met: [], visited: [], ...s.live, memo: '' }; }, 'セッションを記録');
-    memo.value = '';
-  });
-  const resetMarks = () => ask('進み具合を消す', '会った人・訪れた場所の印を全部消します（メモは残ります）。新しい卓で同じシナリオを始める時に使います。', '消す', () =>
-    ctx.commit(W => { const s = W.notes[sid]; s.live = { memo: '', ...s.live, met: [], visited: [] }; }, '進み具合を消す'));
+  function eventDialog() {
+    const title = h('input', { 'aria-label': '題' }), when = h('input', { 'aria-label': 'いつ', placeholder: '例：2日目の夜' }), body = h('textarea', { rows: 5, 'aria-label': '中身' });
+    ctx.openDialog({ title: 'この卓の出来事', ok: '足す',
+      body: h('div', { class: 'fields' }, h('label', {}, '題', title), h('label', {}, 'いつ', when), h('label', {}, '中身', body), h('p', { class: 'note-text' }, 'この卓の中だけで起きたことです。世界の出来事にはなりません。')),
+      onSave: () => {
+        if (!title.value.trim()) throw '題を入れてください';
+        ctx.commit(W => { W.tables[tid].events.push({ id: uid('e'), when: when.value.trim(), title: title.value.trim(), body: body.value, session: sesId }); }, 'この卓の出来事');
+      } });
+  }
   side.append(h('h3', { class: 'ss-h' }, 'セッションメモ'), memo, h('h3', { class: 'ss-h' }, '進み具合'), counts,
-    h('button', { type: 'button', class: 'btn', onclick: endNight }, '終えて記録へ'),
-    h('button', { type: 'button', class: 'btn small', onclick: resetMarks }, '進み具合を消す'));
+    h('button', { type: 'button', class: 'btn small', onclick: eventDialog }, '＋ この卓の出来事'));
   function renderSide() {
-    const W = w(), set = [...sessionSet(W, sid)], L = live();
+    if (!tid) return;
+    const W = w(), set = [...sessionSet(W, sid)], P = prog();
     const of = k => set.filter(id => kindOf(W.notes[id]) === k);
-    const n = (marks, all) => (marks || []).filter(id => all.includes(id)).length;
-    counts.replaceChildren(h('div', {}, `会った人 ${n(L.met, of('person'))}/${of('person').length}`), h('div', {}, `訪れた場所 ${n(L.visited, of('place'))}/${of('place').length}`));
-    if (!dirty && document.activeElement !== memo) memo.value = L.memo || ''; // 打っている途中・保存前は書き換えない
+    const n = (marks, all) => marks.filter(id => all.includes(id)).length;
+    counts.replaceChildren(h('div', {}, `会った人 ${n(P.met, of('person'))}/${of('person').length}`), h('div', {}, `訪れた場所 ${n(P.visited, of('place'))}/${of('place').length}`));
+    if (!dirty && document.activeElement !== memo) memo.value = ses()?.memo || ''; // 打っている途中・保存前は書き換えない
   }
 
   renderList(); renderCard(); renderSide();
   return {
-    update: () => { if (!sc()) return; renderList(); renderCard(); renderSide(); },
+    update: () => { if (!sc() || (tid && !ses())) return; renderList(); renderCard(); renderSide(); },
     destroy: () => { pz?.destroy?.(); },
   };
 }
