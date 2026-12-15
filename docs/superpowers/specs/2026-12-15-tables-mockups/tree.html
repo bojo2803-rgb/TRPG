@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>案3 木</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+body{margin:0;font-family:'Noto Sans JP',system-ui,sans-serif;color:#1a2030}
+a{color:#0d7680}a:hover{color:#095a62}
+</style>
+</helmet>
+<div style="width: 1280px; height: 820px; box-sizing: border-box; padding: 40px 48px; background: #f6f7f9; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap">
+    <h1 style="margin: 0; font-size: 30px; font-weight: 700">世界・シナリオと、卓・セッション</h1>
+    <p style="margin: 0; font-size: 14px; color: #5a6475">左が世界の軸（世界 → シナリオ）、右が卓の軸（卓 → セッション）。セッションは、遊んだシナリオへ線でつながる。</p>
+  </div>
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr) 160px minmax(0, 1fr); gap: 0; background: #ffffff; border: 1px solid #d5dbe3; border-radius: 12px; padding: 24px">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 13px; color: #5a6475; font-weight: 700">世界</div>
+      <div style="font-size: 18px; font-weight: 700">joeのTRPGのメイン世界線。</div>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding-left: 16px; border-left: 3px solid #1a2030">
+        <div style="background: #eef1f5; border-radius: 8px; padding: 10px 12px"><b>The View From The Afternoon</b><div style="font-size: 12px; color: #5a6475">1990年10月・K村 ／ 2つの卓が遊んだ</div></div>
+        <div style="background: #eef1f5; border-radius: 8px; padding: 10px 12px"><b>Dancing Shoes</b><div style="font-size: 12px; color: #5a6475">TVFTAの続き ／ 1つの卓が遊んだ</div></div>
+        <div style="background: #eef1f5; border-radius: 8px; padding: 10px 12px"><b>Why’d You Only Call Me When You’re High?</b><div style="font-size: 12px; color: #5a6475">1990年12月・八王子 ／ 1つの卓が遊んだ</div></div>
+        <div style="background: #eef1f5; border-radius: 8px; padding: 10px 12px"><b>BLUE MONDAY</b><div style="font-size: 12px; color: #5a6475">2020年5月・甲府 ／ まだ遊んでいない</div></div>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; color: #9aa3b2; font-size: 13px; text-align: center">
+      <svg width="80" height="24" viewBox="0 0 80 24" aria-hidden="true"><path d="M78 12H6M14 4 6 12l8 8" fill="none" stroke="#9aa3b2" stroke-width="2"/></svg>
+      <span>セッションを押すと<br>遊んだシナリオへ</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 13px; color: #5a6475; font-weight: 700">卓</div>
+      <div style="display: flex; flex-direction: column; gap: 6px; padding-left: 16px; border-left: 3px solid #0d7680">
+        <div style="font-size: 17px; font-weight: 700; color: #0b4f55">金曜の卓 <span style="font-size: 12px; font-weight: 400; color: #5a6475">PL 4人</span></div>
+        <a href="#" style="text-decoration: none; color: #0b4f55; background: #e3f1f2; border-radius: 8px; padding: 8px 12px; font-size: 14px"><b>第1回</b> 11/6　The View From The Afternoon</a>
+        <a href="#" style="text-decoration: none; color: #0b4f55; background: #e3f1f2; border-radius: 8px; padding: 8px 12px; font-size: 14px"><b>第2回</b> 11/13　The View From The Afternoon</a>
+        <a href="#" style="text-decoration: none; color: #0b4f55; background: #e3f1f2; border-radius: 8px; padding: 8px 12px; font-size: 14px"><b>第3回</b> 12/4　Dancing Shoes</a>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px; padding-left: 16px; border-left: 3px solid #c0621a; margin-top: 8px">
+        <div style="font-size: 17px; font-weight: 700; color: #7a3a0c">オンライン卓 <span style="font-size: 12px; font-weight: 400; color: #5a6475">PL 3人</span></div>
+        <a href="#" style="text-decoration: none; color: #7a3a0c; background: #fdeee2; border-radius: 8px; padding: 8px 12px; font-size: 14px"><b>第1回</b> 12/1　Why’d You Only Call Me…</a>
+        <a href="#" style="text-decoration: none; color: #7a3a0c; background: #fdeee2; border-radius: 8px; padding: 8px 12px; font-size: 14px"><b>第2回</b> 12/10　The View From The Afternoon（途中）</a>
+      </div>
+      <a href="#" style="font-size: 14px; font-weight: 500; text-decoration: none; margin-top: 6px">＋ 卓を作る</a>
+    </div>
+  </div>
+  <p style="margin: 0; font-size: 12px; color: #8a93a3">卓の名前・日付・セッションの中身は説明用の例です。</p>
+  <p style="margin: 0; font-size: 14px; max-width: 820px">良い所：シナリオが増えても卓が増えても、縦に並ぶだけで崩れない。苦手な所：どの卓がどのシナリオを遊んだかの組み合わせは、表（案1）ほど一目では分からない。</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

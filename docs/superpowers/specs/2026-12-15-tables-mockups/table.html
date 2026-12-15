@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>卓の画面</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+body{margin:0;font-family:'Noto Sans JP',system-ui,sans-serif;color:#1a2030}
+a{color:#0d7680}a:hover{color:#095a62}
+</style>
+</helmet>
+<div style="width: 1280px; height: 600px; box-sizing: border-box; padding: 36px 48px; background: #f6f7f9; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+    <span style="font-size: 13px; font-weight: 700; color: #ffffff; background: #0d7680; border-radius: 6px; padding: 2px 10px">卓</span>
+    <h1 style="margin: 0; font-size: 30px; font-weight: 700">金曜の卓</h1>
+    <span style="font-size: 14px; color: #5a6475">世界：joeのTRPGのメイン世界線。から分かれた卓</span>
+    <span style="flex: 1"></span>
+    <a href="#" style="text-decoration: none; background: #0d7680; color: #ffffff; border-radius: 8px; padding: 10px 18px; font-weight: 700; font-size: 15px">＋ セッションを始める</a>
+  </div>
+  <div style="display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 0.8fr); gap: 20px; align-items: start">
+    <section style="background: #ffffff; border: 1px solid #d5dbe3; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 17px">セッション <span style="font-size: 13px; font-weight: 400; color: #5a6475">3回</span></h2>
+      <a href="#" style="text-decoration: none; color: #1a2030; border: 1px solid #d5dbe3; border-radius: 10px; padding: 12px 14px; display: block"><b>第3回</b>　12月4日<br><span style="font-size: 13px; color: #0b4f55">Dancing Shoes</span><br><span style="font-size: 13px; color: #5a6475">京子のいない続き。駅前で再会。</span></a>
+      <a href="#" style="text-decoration: none; color: #1a2030; border: 1px solid #d5dbe3; border-radius: 10px; padding: 12px 14px; display: block"><b>第2回</b>　11月13日<br><span style="font-size: 13px; color: #0b4f55">The View From The Afternoon</span><br><span style="font-size: 13px; color: #5a6475">祭りの日。京子が死亡。</span></a>
+      <a href="#" style="text-decoration: none; color: #1a2030; border: 1px solid #d5dbe3; border-radius: 10px; padding: 12px 14px; display: block"><b>第1回</b>　11月6日<br><span style="font-size: 13px; color: #0b4f55">The View From The Afternoon</span><br><span style="font-size: 13px; color: #5a6475">K村に着く。駅で火事。</span></a>
+      <p style="margin: 0; font-size: 13px; color: #5a6475">セッションを押すと、その回のセッション画面（読む画面）が、この卓の状態で開く。</p>
+    </section>
+    <section style="background: #ffffff; border: 1px solid #d5dbe3; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 17px">この卓で変わったこと</h2>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 13px; font-weight: 700; color: #5a6475">NPCの状態</div>
+        <div style="display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap"><b>小倉京子</b><span style="font-size: 13px; background: #fbe3e3; color: #8a1f1f; border-radius: 999px; padding: 1px 10px">死亡</span><span style="font-size: 12px; color: #5a6475">第2回</span></div>
+        <div style="display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap"><b>田中藤孝</b><span style="font-size: 13px; background: #fdeee2; color: #7a3a0c; border-radius: 999px; padding: 1px 10px">逮捕</span><span style="font-size: 12px; color: #5a6475">第3回</span></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 13px; font-weight: 700; color: #5a6475">書き足したこと</div>
+        <div style="font-size: 14px"><b>岩倉さん</b>　探索者に教団の狙いを話した。<span style="font-size: 12px; color: #5a6475">（第1回）</span></div>
+        <div style="font-size: 14px"><b>小倉京介</b>　探索者の一人を信用している。<span style="font-size: 12px; color: #5a6475">（第2回）</span></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 13px; font-weight: 700; color: #5a6475">この卓だけの出来事</div>
+        <div style="font-size: 14px"><b>1990年10月25日</b>　K村駅で火事。<span style="font-size: 12px; color: #5a6475">（第1回）</span></div>
+        <div style="font-size: 14px"><b>1991年1月28日</b>　都庁テロは起きなかった。<span style="font-size: 12px; color: #5a6475">（第2回）</span></div>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #5a6475">世界の設定（正史）は変わらない。ほかの卓にも影響しない。</p>
+    </section>
+    <section style="background: #ffffff; border: 1px solid #d5dbe3; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 17px">探索者</h2>
+      <div style="font-size: 14px"><b>神崎 透</b><br><span style="font-size: 12px; color: #5a6475">PL：たかし ／ 探偵</span></div>
+      <div style="font-size: 14px"><b>三条 葵</b><br><span style="font-size: 12px; color: #5a6475">PL：みき ／ 記者</span></div>
+      <div style="font-size: 14px"><b>倉田 剛</b><br><span style="font-size: 12px; color: #5a6475">PL：けん ／ 喫煙者</span></div>
+      <div style="font-size: 14px"><b>柳 ひかる</b><br><span style="font-size: 12px; color: #5a6475">PL：ゆう ／ 医師</span></div>
+      <a href="#" style="font-size: 14px; text-decoration: none">＋ 探索者を足す</a>
+    </section>
+  </div>
+  <p style="margin: 0; font-size: 12px; color: #8a93a3">卓の名前・探索者・PL・日付・変わったことは、すべて説明用の例です。</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":600}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
