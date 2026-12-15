@@ -7,8 +7,8 @@ import { nodeCards } from './chart.js';
 
 export const PKG = 'trpg-scenario';
 
-// sessions：遊んだ記録も入れるか。画像は id だけ挙げる（中身は呼ぶ側が images に入れる）
-export function scenarioPackage(w, sid, { sessions = false } = {}) {
+// 画像は id だけ挙げる（中身は呼ぶ側が images に入れる）。遊んだ記録は卓にあるので入らない
+export function scenarioPackage(w, sid) {
   const sc = w.notes[sid];
   if (!sc) throw new Error('シナリオが見つかりません');
   const ids = new Set([sid]);
@@ -25,8 +25,7 @@ export function scenarioPackage(w, sid, { sessions = false } = {}) {
     n.parents = n.parents.filter(p => ids.has(p));
     if (n.at && !ids.has(n.at)) delete n.at;
     if (n.origin && !ids.has(n.origin)) delete n.origin;
-    delete n.share; delete n.live; // セッションの進み具合とメモは渡さない
-    if (id === sid && !sessions) delete n.sessions;
+    delete n.share; delete n.live; delete n.sessions; // 前の版の遊んだ記録・進み具合は渡さない
     notes[id] = n;
   }
   const links = Object.fromEntries(Object.values(w.links).filter(l => ids.has(l.a) && ids.has(l.b)).map(l => [l.id, clone(l)]));
@@ -49,6 +48,7 @@ export function importPackage(w, pkg) {
   for (const [id, n0] of Object.entries(pkg.notes)) {
     const n = clone(n0);
     n.id = map[id];
+    delete n.sessions; delete n.live; // 前の版のアプリの包み：遊んだ記録は取り込まない
     n.parents = n.parents.map(re).filter(Boolean);
     if (n.at) n.at = re(n.at) || undefined;
     if (n.origin) n.origin = re(n.origin) || undefined;

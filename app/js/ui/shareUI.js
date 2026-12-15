@@ -3,8 +3,8 @@ import { h } from '../util.js';
 import { scenarioPackage, importPackage, PKG } from '../share.js';
 
 // 包みを作る（画像は文字にして入れる）
-export async function buildPackage(ctx, sid, opts) {
-  const pkg = scenarioPackage(ctx.world, sid, opts);
+export async function buildPackage(ctx, sid) {
+  const pkg = scenarioPackage(ctx.world, sid);
   for (const id of pkg.imageIds) {
     const url = await ctx.imageUrl(id).catch(() => null);
     if (!url) continue;
@@ -38,7 +38,6 @@ export function confirmImport(ctx, pkg) {
 // シナリオの詳しい画面の「共有」の欄
 export function shareSec(ctx, w, n) {
   const box = h('div', { class: 'fields' });
-  const sessions = h('input', { type: 'checkbox', checked: !!n.share?.sessions });
   const status = h('p', { class: 'note-text', role: 'status' });
   const btn = (label, fn, cls = 'btn small') => h('button', { type: 'button', class: cls, onclick: async e => { e.target.disabled = true; try { await fn(); } catch (err) { status.textContent = err.message || String(err); } finally { e.target.disabled = false; } } }, label);
   const publish = async (fileId = null) => {
@@ -46,11 +45,11 @@ export function shareSec(ctx, w, n) {
     if (!drive.isConnected()) throw new Error('Googleドライブにつないでから使えます（設定 → Googleドライブ）');
     if (!drive.hasApiKey()) throw new Error('共有リンクには API キーが要ります（設定 → Googleドライブ。手順書の 8.）');
     status.textContent = 'ドライブに置いています…';
-    const pkg = await buildPackage(ctx, n.id, { sessions: sessions.checked });
+    const pkg = await buildPackage(ctx, n.id);
     let id;
     try { id = await drive.shareFile(ctx.world.id, `共有-${n.title || 'シナリオ'}.json`, JSON.stringify(pkg), fileId); }
     catch (e) { if (!fileId || !/404/.test(e.message)) throw e; id = await drive.shareFile(ctx.world.id, `共有-${n.title || 'シナリオ'}.json`, JSON.stringify(pkg)); ctx.toast('前のリンクのファイルが見つからなかったので、新しいリンクを作りました'); }
-    ctx.commit(w => { w.notes[n.id].share = { fileId: id, at: pkg.sharedAt, sessions: sessions.checked }; }, fileId ? '共有を更新' : '共有リンクを作る');
+    ctx.commit(w => { w.notes[n.id].share = { fileId: id, at: pkg.sharedAt }; }, fileId ? '共有を更新' : '共有リンクを作る');
     status.textContent = '';
   };
   const s = n.share;
@@ -66,8 +65,7 @@ export function shareSec(ctx, w, n) {
           btn('更新（いまの内容にする）', () => publish(s.fileId)),
           btn('共有をやめる', async () => { const d = await import('../persist/drive.js'); if (d.isConnected()) await d.unshareFile(s.fileId).catch(e => { if (!/404/.test(e.message)) throw e; }); else throw new Error('Googleドライブにつないでから押してください'); ctx.commit(w => { delete w.notes[n.id].share; }, '共有をやめる'); }, 'btn small danger')))
       : h('div', { class: 'row' }, btn('共有リンクを作る', () => publish(), 'btn small primary')),
-    h('label', { class: 'cb' }, sessions, '遊んだ記録も入れる'),
-    h('div', { class: 'row' }, btn('ファイルに書き出す', async () => exportFile(ctx, await buildPackage(ctx, n.id, { sessions: sessions.checked }))),
+    h('div', { class: 'row' }, btn('ファイルに書き出す', async () => exportFile(ctx, await buildPackage(ctx, n.id))),
       h('span', { class: 'note-text' }, 'ドライブを使わない人には、ファイルで渡せます（受け取った人は「世界 → 読み込む」）')),
     status);
   return box;

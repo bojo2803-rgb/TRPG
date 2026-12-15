@@ -136,7 +136,6 @@ export function worldDigest(w, { request = true, now = new Date() } = {}) {
       cast('item').length ? `- アイテム：${names(cast('item').map(x => x.id))}` : '',
       kids.filter(x => x.when).length ? `- 出来事：${kids.filter(x => x.when).sort((a, b) => a.when.t.d - b.when.t.d || a.when.t.s - b.when.t.s).map(x => `${when(x.when)} ${nm(x.id)}`).join('、')}` : '',
       kids.filter(x => kindOf(x) === 'note' && !x.when).length ? `- 付箋：${names(kids.filter(x => kindOf(x) === 'note' && !x.when).map(x => x.id))}` : '',
-      ...(s.sessions || []).map(x => `- 遊んだ記録：${[x.date, x.who && `参加者 ${x.who}`].filter(Boolean).join('・')}${x.memo ? `\n${indent(x.memo)}` : ''}`),
       tags(s), memo(s)];
     return card(nm(s.id), lines) + chartText(s.chart);
   }));

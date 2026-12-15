@@ -38,6 +38,7 @@ await p.evaluate(id => __app.openNote(id), sid); await wait(400);
 await p.click('.ne [data-sec="share"] button:has-text("共有リンクを作る")'); await wait(1500);
 const share = await p.evaluate(id => __app.world.notes[id].share, sid);
 ok(!!share?.fileId, 'share link created');
+ok(!(await p.locator('.ne [data-sec="share"]').textContent()).includes('遊んだ記録'), 'no play-record option in the share section');
 const url = await p.evaluate(async id => (await import('./js/persist/drive.js')).shareUrl(__app.world.notes[id].share.fileId), sid);
 ok(/share\.html#f=.+&k=AIzaTEST/.test(url), 'link points at the reading page with the key: ' + url);
 // AIに読ませる：世界全体を1つの文章に。ドライブの世界なら、ドライブの「AI用まとめ」もいま新しくする

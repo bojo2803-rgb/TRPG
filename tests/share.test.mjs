@@ -25,9 +25,8 @@ test('a scenario package carries what the scenario uses, and nothing else', () =
   assert.equal(pkg.format, PKG);
   assert.deepEqual(Object.keys(pkg.notes).sort(), ['sc', 'アーミテッジ', '屋敷', '日本', '日記', '東京', '酒場', '店主', '鍵'].sort());
   assert.equal(Object.keys(pkg.links).length, 1, 'only links between included cards');
-  assert.equal(pkg.notes.sc.sessions, undefined, 'play records left out by default');
+  assert.equal(pkg.notes.sc.sessions, undefined, 'play records never shared (they live in tables now)');
   assert.equal(pkg.notes.sc.share, undefined);
-  assert.equal(scenarioPackage(world(), 'sc', { sessions: true }).notes.sc.sessions.length, 1);
   assert.deepEqual(pkg.imageIds, ['i1']);
 });
 
@@ -56,4 +55,13 @@ test('the session progress (live) never goes into a shared package', () => {
   const w = world();
   w.notes.sc.live = { memo: '秘密のメモ', met: [], visited: [] };
   assert.equal(scenarioPackage(w, 'sc').notes.sc.live, undefined);
+});
+
+test('importing a package from an older app drops its play records', () => {
+  const pkg = JSON.parse(JSON.stringify(scenarioPackage(world(), 'sc')));
+  Object.assign(pkg.notes.sc, { sessions: [{ id: 's1', date: '2026-10-01', memo: '秘密' }], live: { memo: '夜', met: [], visited: [] } });
+  const target = newWorld('相手の世界');
+  const sc = target.notes[importPackage(target, pkg).scenarioId];
+  assert.equal(sc.sessions, undefined);
+  assert.equal(sc.live, undefined);
 });
