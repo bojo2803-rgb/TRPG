@@ -380,6 +380,7 @@ async function start() {
     showView(r.view, routeArg(r), { push: false });
   });
   $('worldBtn').onclick = worldMenu;
+  $('tablesBtn').onclick = () => { peek?.close(); showView('tables'); };
   $('undo').onclick = () => store.undo();
   $('redo').onclick = () => store.redo();
   $('newNote').onclick = () => ctx.quickNote();

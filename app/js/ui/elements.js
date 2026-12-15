@@ -1,9 +1,10 @@
 // 要素（人物・シナリオ・アイテム・集団）の編集画面の欄と、期間つきのつながり（所属・持ち主）の窓
-import { h, esc, uid, debounce, byTitle } from '../util.js';
+import { h, esc, uid, byTitle } from '../util.js';
 import { KINDS, kindOf, newBoard, newLink, newNote, childrenOf, findByTitle, placePath, placeKids, isWithin, bornOf, periodOf } from '../model.js';
 import { formatTime } from '../cal/index.js';
 import { ageAt, ageText } from '../cal/age.js';
 import { pickNote } from './picker.js';
+import { playedBy } from '../tables.js';
 
 // 要素のボード（なければ作る。真ん中に要素自身のカード）。ボードの id を返す
 export function ensureOwnBoard(ctx, id) {
@@ -16,7 +17,7 @@ export function ensureOwnBoard(ctx, id) {
 export const boardLabel = (w, b) => b.owner ? `${w.notes[b.owner]?.title || '名前なし'}のボード` : b.tag ? `タグ「${b.tag}」のボード` : b.name;
 
 // 期間：「1550年〜1582年」。わからない端は「？」
-const fmtWhen = (w, v) => v ? formatTime(v.t, { track: w.tracks.find(t => t.id === v.tr), tz: v.tz, prec: v.prec, approx: v.approx, until: v.until }, w) : '';
+export const fmtWhen = (w, v) => v ? formatTime(v.t, { track: w.tracks.find(t => t.id === v.tr), tz: v.tz, prec: v.prec, approx: v.approx, until: v.until }, w) : '';
 export function periodText(w, l) {
   const a = fmtWhen(w, l.from), b = fmtWhen(w, l.to) || (l.done ? '？' : '');
   return a || b ? `${a || '？'}〜${b}` : '';
@@ -173,22 +174,12 @@ export function contentsSec(ctx, w, n) {
       add('＋', put(`登場させる${KINDS[k].label}`, [k], k)))),
     rest.length ? row('付箋', ...rest.map(c => chip(ctx, c.id, null, out(c.id)))) : null);
 }
-// 遊んだ記録（シナリオ）：日付・参加者・メモを何回分でも
-export function sessionsSec(ctx, w, n, edit) {
-  const list = n.sessions || [];
-  const field = (s, key, el) => {
-    const save = debounce(() => edit((w, x) => { const t = x.sessions.find(y => y.id === s.id); if (t) t[key] = el.value; }, '遊んだ記録を直す'), 500);
-    el.addEventListener('input', save); el.addEventListener('change', () => save.flush());
-    return el;
-  };
+// このシナリオを遊んだ卓（シナリオ）：卓の名前と回。押すとその回のセッション画面
+export function playedSec(ctx, w, n) {
+  const list = playedBy(w, n.id);
   return h('div', { class: 'fields' },
-    ...list.map(s => h('div', { class: 'session' },
-      h('div', { class: 'row' },
-        field(s, 'date', h('input', { type: 'date', value: s.date || '', 'aria-label': '遊んだ日' })),
-        field(s, 'who', h('input', { value: s.who || '', placeholder: '参加者', 'aria-label': '参加者', autocomplete: 'off' })),
-        h('button', { type: 'button', class: 'btn small danger', 'aria-label': 'この記録を消す', onclick: () => ctx.commit(w => { w.notes[n.id].sessions = w.notes[n.id].sessions.filter(x => x.id !== s.id); }, '遊んだ記録を消す') }, '×')),
-      field(s, 'memo', h('textarea', { rows: 2, placeholder: 'メモ（どうなったか・次回への引き）', 'aria-label': 'メモ' }, s.memo || '')))),
-    h('div', { class: 'row' }, add('＋ 記録を足す', () => ctx.commit(w => { const x = w.notes[n.id]; x.sessions = [...(x.sessions || []), { id: uid('s'), date: new Date().toISOString().slice(0, 10), who: '', memo: '' }]; }, '遊んだ記録を足す'))));
+    ...list.map(({ table, sessions }) => row(table.name || '名前なし', ...sessions.map(s => add(`第${s.n}回 ${s.date || ''}`, () => ctx.go('tables', { open: table.id, mode: 'session', sub: s.id }))))),
+    list.length ? null : h('p', { class: 'note-text' }, 'まだどの卓でも遊んでいません（上の「卓」から始めます）'));
 }
 // 上部組織・下部組織（集団どうしのまとめ）
 export function orgSec(ctx, w, n) {

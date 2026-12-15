@@ -6,7 +6,7 @@ import { h, esc, uid, debounce, byTitle } from '../util.js';
 import { tagMemo } from '../tags.js';
 import { templatesFor, allTags, childrenOf, newLink, findByTitle, KINDS, kindOf, isElement } from '../model.js';
 import { applyLinks } from '../session.js';
-import { membersSec, holdersSec, holdingsSec, scenariosSec, contentsSec, sessionsSec, orgSec, boardLabel, atSec, nestSec, hereSec, AT_LABEL, bornSec, periodSec } from './elements.js';
+import { membersSec, holdersSec, holdingsSec, scenariosSec, contentsSec, playedSec, orgSec, boardLabel, atSec, nestSec, hereSec, AT_LABEL, bornSec, periodSec } from './elements.js';
 import { renderMarkdown } from './markdown.js';
 import { pickNote } from './picker.js';
 import { openDialog, showMenu, toast } from './dialog.js';
@@ -73,7 +73,7 @@ export function createEditor(ctx, root, { layout = 'peek' } = {}) {
       k === 'place' ? sec('here', 'ここにあるもの', hereSec(ctx, w, n)) : null,
       k !== 'place' && (el || n.at || n.when || showMore) ? sec('at', AT_LABEL[k], atSec(ctx, w, n)) : null,
       k === 'scenario' ? sec('contents', '中身', contentsSec(ctx, w, n)) : null,
-      k === 'scenario' ? sec('sessions', '遊んだ記録', sessionsSec(ctx, w, n, edit)) : null,
+      k === 'scenario' ? sec('played', 'このシナリオを遊んだ卓', playedSec(ctx, w, n)) : null,
       k === 'scenario' ? sec('share', '共有', lazy(() => import('./shareUI.js').then(m => m.shareSec(ctx, ctx.world, ctx.world.notes[n.id])))) : null,
       k !== 'scenario' && k !== 'place' && (el || used.scen || n.when) ? sec('scen', el ? '登場するシナリオ' : 'シナリオ', scenariosSec(ctx, w, n)) : null,
       show('family') ? sec('family', '家族', familySec(w, n)) : null,

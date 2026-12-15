@@ -57,14 +57,13 @@ ok((await p.locator('.org-node').textContent()).includes('図書館長：アー�
 await p.click('.seg button:has-text("相関図")'); await p.waitForTimeout(400);
 ok(await p.locator('.g-node').count() === 1, 'relation graph shows groups');
 
-// シナリオ：登場させる・遊んだ記録
+// シナリオ：登場させる・遊んだ卓
 await tab('scenarios');
 await add('ダンウィッチの怪');
 await p.click('.ne [data-sec="contents"] .row:has-text("登場") button'); await p.waitForTimeout(200);
 await p.fill('#dlgBody input[type="search"]', 'アーミテッジ'); await p.locator('#dlgBody input[type="search"]').press('Enter'); await p.waitForTimeout(300);
 ok((await byTitle('アーミテッジ')).parents.includes((await byTitle('ダンウィッチの怪')).id), 'person added to scenario');
-await p.click('.ne [data-sec="sessions"] button:has-text("記録を足す")'); await p.waitForTimeout(200);
-ok((await byTitle('ダンウィッチの怪')).sessions?.length === 1, 'session record added');
+ok((await p.locator('.ne [data-sec="played"]').textContent()).includes('まだどの卓でも遊んでいません'), 'the scenario page says no table has played it yet');
 
 // ボードの要素のカードを押すと、右の小窓に開く（ボードから離れない）。「ページで開く」でそのページへ。戻ると元のボード
 await tab('people');
